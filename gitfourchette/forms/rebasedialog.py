@@ -32,6 +32,7 @@ class RebaseDialog(QDialog):
 
         self.ui = Ui_RebaseDialog()
         self.ui.setupUi(self)
+        tweakWidgetFont(self.ui.optionsPreviewLabel, 90)
 
         self.rebaseDateArg = settings.prefs.rebaseDateArg
         self.undoStack = QUndoStack(self)
@@ -68,7 +69,8 @@ class RebaseDialog(QDialog):
         undoText = undoKS.toString(QKeySequence.SequenceFormat.NativeText)
         redoText = redoKS.toString(QKeySequence.SequenceFormat.NativeText)
         directionText = _("bottom to top") if settings.prefs.rebaseBottomUp else _("top to bottom")
-        self.ui.toolButton.setToolTip(paragraphs(
+
+        hintButton = QHintButton(self, paragraphs(
             _("Drag and drop lines to rearrange them. They will be executed {direction}.",
               direction=directionText),
             _("Right-click lines to change their operation. You can also select some lines then "
@@ -78,8 +80,12 @@ class RebaseDialog(QDialog):
         ))
 
         self.warningHint = QHintButton(self, iconKey="achtung")
+
+        self.ui.buttonBox.addButton(hintButton, QDialogButtonBox.ButtonRole.ActionRole)
         self.ui.buttonBox.addButton(self.warningHint, QDialogButtonBox.ButtonRole.ActionRole)
+
         self.warningHint.setVisible(False)
+        self._updateOptionsPreview()
 
         # macOS: Adding warningHint to the buttonBox inexplicably moves focus to
         # the Cancel button, so focus the sequence instead.
@@ -204,6 +210,12 @@ class RebaseDialog(QDialog):
             settings.prefs.setDirty()
         else:
             self.rebaseDateArg = ""
+
+        self._updateOptionsPreview()
+
+    def _updateOptionsPreview(self):
+        args = self.rebaseExtraArgs()
+        self.ui.optionsPreviewLabel.setText(" ".join(args))
 
     # --------------------------------------------------------------------------
     # Sequence edit callbacks
