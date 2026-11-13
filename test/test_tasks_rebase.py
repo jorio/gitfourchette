@@ -37,6 +37,8 @@ def _driveRebaseDialog(rw, onto: Oid, todoList: list[_Todo]):
     rebaseDialog = waitForQDialog(rw, "rebase|rebasing", t=RebaseDialog)
     sequenceView = rebaseDialog.ui.sequence
 
+    assert re.search(rf"{len(rebaseDialog.initialSequence) - 1} commits?", rebaseDialog.windowTitle())
+
     assert sequenceView.sequenceModel.sequence[0].op == RebaseOp.FakeStart
     assert sequenceView.sequenceModel.sequence[0].oid == onto
     assert not rebaseDialog.ui.buttonBox.button(QDialogButtonBox.StandardButton.Cancel).hasFocus()

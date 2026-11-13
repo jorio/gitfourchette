@@ -11,7 +11,7 @@ from pathlib import Path
 from gitfourchette.forms.rebasedialog import RebaseDialog
 from gitfourchette.gitdriver import GitDriver
 from gitfourchette.ipc.ipcprotocol import GFIpcProtocol
-from gitfourchette.localization import _
+from gitfourchette.localization import *
 from gitfourchette.nav import NavLocator, NavFlags
 from gitfourchette.porcelain import *
 from gitfourchette.ipc.ipcserver import GFIpcServer
@@ -105,8 +105,11 @@ class InteractiveRebase(RepoTask):
             start = RebaseLine(RebaseOp.FakeStart, str(plan.onto), ontoCommitMessage)
             sequence = [start] + plan.sequence
 
+            title = _("Rebasing {0} onto {1}", tquoe(info.headShorthand), tquo(shortHash(info.onto)))
+            title += " (" + _n("{n} commit", "{n} commits", len(plan.sequence)) + ")"
+
             dialog = RebaseDialog(sequence, self.parentWidget())
-            dialog.setWindowTitle("[*]" + _("Rebasing {0} onto {1}", tquoe(info.headShorthand), tquo(shortHash(info.onto))))
+            dialog.setWindowTitle("[*]" + title)  # "[*]" placeholder for windowModified
             dialog.accepted.connect(lambda: self.executeRebase(plan, dialog))
             dialog.exploreCommit.connect(self.rw.jump)
             dialog.show()
