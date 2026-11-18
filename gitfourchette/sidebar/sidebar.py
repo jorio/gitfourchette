@@ -258,7 +258,7 @@ class Sidebar(QTreeView):
                     self,
                     FetchRemoteBranch,
                     _("&Fetch {0}", upstreamBranchDisplay) if hasUpstream else _("Fetch"),
-                    taskArgs=upstreamRef if hasUpstream else None,
+                    taskArgs=upstreamRef,
                 ).replace(enabled=upstreamRef.startswith(RefPrefix.REMOTES)),
 
                 TaskBook.action(
@@ -271,7 +271,7 @@ class Sidebar(QTreeView):
                     self,
                     FastForwardBranch,
                     _("Fast-Forward to {0}…", upstreamBranchDisplay) if hasUpstream else _("Fast-Forward…"),
-                    taskArgs=branchName,
+                    taskArgs=refName,
                 ).replace(enabled=hasUpstream and not upstreamMissing),
 
                 TaskBook.action(
@@ -283,7 +283,7 @@ class Sidebar(QTreeView):
 
                 ActionDef(
                     upstreamSubmenuTitle,
-                    submenu=self.makeUpstreamSubmenu(repo, branchName, upstreamBranchName, upstreamMissing),
+                    submenu=self.makeUpstreamSubmenu(repo, refName),
                     icon="git-upstream-missing" if upstreamMissing else ""
                 ),
 
@@ -1015,22 +1015,18 @@ class Sidebar(QTreeView):
         QApplication.clipboard().setText(text)
         self.statusMessage.emit(clipboardStatusMessage(text))
 
-    def makeUpstreamSubmenu(
-            self,
-            repo: Repo,
-            lbName: str,
-            ubName: str,
-            ubMissing: bool
-    ) -> list[ActionDef]:
+    def makeUpstreamSubmenu(self, repo: Repo, localRef: str) -> list[ActionDef]:
+        repoModel = self.sidebarModel.repoModel
+        upstreamName = repoModel.upstreamName(localRef)
+        upstreamRef = repoModel.trackedUpstreams.get(localRef, "")
         radioGroup = "UpstreamSelection"
 
         menu = []
 
         # Missing upstream
-        if ubMissing:
-            assert ubName
+        if repoModel.isUpstreamMissing(localRef):
             menu.append(ActionDef(
-                ubName + " " + _("(Missing)"),
+                upstreamName + " " + _("(Missing)"),
                 checkState=1,
                 icon="git-upstream-missing",
                 enabled=False,
@@ -1038,21 +1034,21 @@ class Sidebar(QTreeView):
 
         # Stop tracking/Not tracking
         menu.append(ActionDef(
-            _("Stop tracking upstream branch") if ubName else _("Not tracking any upstream branch"),
-            lambda: EditUpstreamBranch.invoke(self, lbName, ""),
-            checkState=1 if not ubName else -1,
+            _("Stop tracking upstream branch") if upstreamName else _("Not tracking any upstream branch"),
+            lambda: EditUpstreamBranch.invoke(self, localRef, ""),
+            checkState=1 if not upstreamName else -1,
             radioGroup=radioGroup))
 
         # All remote branches
-        for remoteBranches in repo.listall_remote_branches(value_style="shorthand").values():
+        for remoteBranches in repo.listall_remote_branches(value_style="refname").values():
             if not remoteBranches:
                 continue
             menu.append(ActionDef.SEPARATOR)
-            for rbShorthand in sorted(remoteBranches, key=naturalSort):
+            for remoteRef in sorted(remoteBranches, key=naturalSort):
                 menu.append(ActionDef(
-                    escamp(rbShorthand),
-                    lambda rb=rbShorthand: EditUpstreamBranch.invoke(self, lbName, rb),
-                    checkState=1 if ubName == rbShorthand else -1,
+                    escamp(RefPrefix.split(remoteRef)[1]),
+                    lambda ref=remoteRef: EditUpstreamBranch.invoke(self, localRef, ref),
+                    checkState=1 if upstreamRef == remoteRef else -1,
                     radioGroup=radioGroup))
 
         # "No remotes" label

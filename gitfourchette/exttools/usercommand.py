@@ -165,11 +165,10 @@ class UserCommand:
         repo = context.repo
         if repo.head_is_unborn or repo.head_is_detached:
             raise ValueError(_("HEAD cannot be unborn or detached"))
-        branch = repo.branches.local[repo.head_branch_shorthand]
-        try:
-            return branch.upstream_name
-        except KeyError as exc:
-            raise ValueError(_("Current branch has no upstream")) from exc
+        upstreamRef = context.repoModel.trackedUpstreams.get(repo.head_branch_fullname, "")
+        if not upstreamRef:
+            raise ValueError(_("Current branch has no upstream"))
+        return upstreamRef
 
     @classmethod
     def evalFile(cls, context: RepoWidget) -> str:

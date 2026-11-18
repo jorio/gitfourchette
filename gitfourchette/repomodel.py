@@ -452,6 +452,29 @@ class RepoModel:
 
         return ""
 
+    def isUpstreamLocal(self, refName: str) -> bool:
+        """
+        Whether a local branch takes its upstream from this repo (remote ".")
+        instead of from a remote, so there's nothing to fetch.
+        """
+        remoteName, _remoteRef = self._upstreamConfig.get(refName, ("", ""))
+        return remoteName == "."
+
+    def upstreamSource(self, upstreamRef: str) -> tuple[str, str] | None:
+        """
+        Where the upstream ref upstreamRef comes from, as a (remote name, ref
+        name on that remote) tuple, according to the config of a branch whose
+        upstream it is.
+
+        None if no branch has this ref as its upstream, or if the upstream is a
+        local branch (remote ".").
+        """
+        for refName, trackingRef in self.trackedUpstreams.items():
+            source = self._upstreamConfig.get(refName)
+            if trackingRef == upstreamRef and source and source[0] != ".":
+                return source
+        return None
+
     def isUpstreamMissing(self, refName: str) -> bool:
         """
         Whether a local branch has an upstream that isn't here locally: the ref

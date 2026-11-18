@@ -617,6 +617,38 @@ def testSidebarPullRequestUpstreamWithRefspec(tempDir, mainWindow):
     assert re.search(r"upstream missing \(origin/pr/8\)", index.data(Qt.ItemDataRole.ToolTipRole), re.IGNORECASE)
 
 
+def testStopTrackingUpstreamNotTrackedByAnyRef(tempDir, mainWindow):
+    wd = unpackRepo(tempDir)
+    shell("""
+        git config remote.origin.fetch +refs/heads/master:refs/remotes/origin/master
+        git branch feature master
+        git config branch.feature.remote origin
+        git config branch.feature.merge refs/heads/feature
+    """, wd)
+    rw = mainWindow.openRepo(wd)
+
+    menu = rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/feature"))
+    triggerMenuAction(menu, r"upstream.+\(missing\)/stop tracking")
+    assert "branch.feature.merge" not in rw.repo.config
+    toolTip = rw.sidebar.indexForRef("refs/heads/feature").data(Qt.ItemDataRole.ToolTipRole)
+    assert re.search("no upstream branch", toolTip, re.IGNORECASE)
+
+
+def testNotTrackingKeepsPullRequestConfig(tempDir, mainWindow):
+    # "gh pr checkout" sets an upstream that the UI shows as none; picking "Not tracking" must keep it
+    wd = unpackRepo(tempDir)
+    shell("""
+        git branch pr master
+        git config branch.pr.remote origin
+        git config branch.pr.merge refs/pull/1/head
+    """, wd)
+    rw = mainWindow.openRepo(wd)
+
+    menu = rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/pr"))
+    triggerMenuAction(menu, "upstream branch/not tracking")
+    assert rw.repo.config["branch.pr.merge"] == "refs/pull/1/head"
+
+
 def testSidebarLocalUpstreamIsNotMissing(tempDir, mainWindow):
     wd = unpackRepo(tempDir)
     shell("git branch --track feat master", wd)

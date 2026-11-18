@@ -20,23 +20,11 @@ from gitfourchette.porcelain import *
 from gitfourchette.qt import *
 from gitfourchette.tasks.jumptasks import RefreshRepo
 from gitfourchette.tasks.repotask import TaskPrereqs
-from gitfourchette.tasks.branchtasks import MergeBranch
+from gitfourchette.tasks.branchtasks import MergeBranch, setUpstream
 from gitfourchette.tasks.repotask import AbortTask, RepoTask, TaskEffects
 from gitfourchette.toolbox import *
 
 logger = logging.getLogger(__name__)
-
-
-def autoDetectUpstream(repo: Repo, noUpstreamMessage: str = ""):
-    branchName = repo.head_branch_shorthand
-    branch = repo.branches.local[branchName]
-
-    if not branch.upstream:
-        message = noUpstreamMessage or _("Can’t fetch new commits on {0} because this branch isn’t tracking an upstream branch.")
-        message = message.format(bquoe(branch.shorthand))
-        raise AbortTask(message)
-
-    return branch.upstream
 
 
 def formatUpdatedRefs(
@@ -150,11 +138,9 @@ class RenameRemoteBranch(RepoTask):
             refspec1,
             refspec2)
 
-        # Full refname: "remote/branch" would be ambiguous if a local branch had that name
         newRemoteRef = f"{RefPrefix.REMOTES}{remoteName}/{newBranchName}"
         for localRef in adjustUpstreams:
-            _prefix, localName = RefPrefix.split(localRef)
-            yield from self.flowCallGit("branch", "--set-upstream-to", newRemoteRef, localName)
+            yield from setUpstream(self, localRef, newRemoteRef)
 
         self.epilog.status = _("Remote branch {0} renamed to {1}.", tquo(remoteBranchShorthand), tquo(newBranchName))
 
@@ -232,19 +218,34 @@ class AutoFetchRemotes(RepoTask):
 
 
 class FetchRemoteBranch(RepoTask):
-    def flow(self, refName: str = "", debrief: bool = True):
-        if not refName:
-            refName = autoDetectUpstream(self.repo).name
-            if refName.startswith(RefPrefix.HEADS):
-                # The upstream is a local branch (branch.<name>.remote = "."): nothing to fetch
-                assert not debrief, "should not allow fetching local upstream as standalone task"
-                return
-
+    def flow(self, refName: str, debrief: bool = True):
         prefix, shorthand = RefPrefix.split(refName)
-        assert prefix == RefPrefix.REMOTES
-        remoteName, remoteBranch = split_remote_branch_shorthand(shorthand)
+        assert prefix == RefPrefix.REMOTES, "only fetch remote-tracking refs; a local upstream needs no fetch"
+
+        source = self.repoModel.upstreamSource(refName)
+        if source:  # If it's an upstream, the config says where it comes from
+            remoteName, remoteRef = source
+        else:
+            remoteName, remoteBranch = split_remote_branch_shorthand(shorthand)
+            remoteRef = RefPrefix.HEADS + remoteBranch  # Full name, or Git may fetch a tag of the same name
 
         self.epilog.effects |= TaskEffects.Remotes | TaskEffects.Refs
+
+        # A ref that's missing locally may be gone from the server too. git fetch would fail
+        # with code 128, as for any error; ls-remote has a code for "no such ref".
+        if refName not in self.repo.references:
+            driver = yield from self.flowCallGit(
+                "ls-remote",
+                "--exit-code",
+                "--",
+                remoteName,
+                remoteRef,
+                autoFail=False,
+            )
+            if driver.exitCode() == 2:  # No matching refs (man git-ls-remote)
+                raise AbortTask(_("{0} has disappeared from the remote server.", bquoe(shorthand)))
+            if driver.exitCode() != 0:
+                raise AbortTask.fromGitError(driver)
 
         driver = yield from self.flowCallGit(
             "fetch",
@@ -253,7 +254,7 @@ class FetchRemoteBranch(RepoTask):
             *argsIf(GitDriver.supportsFetchPorcelain(), "--porcelain", "--verbose"),
             "--",
             remoteName,
-            RefPrefix.HEADS + remoteBranch)  # Full name, or Git may fetch a tag of the same name
+            remoteRef)
 
         # Old git: no --porcelain support, don't attempt to parse the ref table
         if not GitDriver.supportsFetchPorcelain():  # pragma: no cover
@@ -283,25 +284,29 @@ class PullBranch(RepoTask):
         return TaskPrereqs.NoUnborn | TaskPrereqs.NoDetached
 
     def flow(self):
-        # Auto-detect the upstream now so we can bail early
-        # with a helpful message if there's no upstream.
-        noUpstreamMessage = _("Can’t pull new commits into {0} because this branch isn’t tracking an upstream branch.")
-        autoDetectUpstream(self.repo, noUpstreamMessage)
+        headRef = self.repo.head_branch_fullname
+        upstreamRef = self.repoModel.trackedUpstreams.get(headRef, "")
+        noUpstreamMessage = _("Can’t pull new commits into {0} because this branch isn’t tracking an upstream branch.",
+                              bquoe(self.repo.head_branch_shorthand))
+        if not upstreamRef:
+            raise AbortTask(noUpstreamMessage)
 
-        # First, fetch the remote branch.
-        # By default, FetchRemoteBranch will fetch the upstream for the current branch.
-        yield from self.flowSubtask(FetchRemoteBranch, debrief=False)
+        # First, fetch the remote-tracking upstream branch (an upstream from remote "." needs no fetch)
+        if upstreamRef.startswith(RefPrefix.REMOTES) and not self.repoModel.isUpstreamLocal(headRef):
+            yield from self.flowSubtask(FetchRemoteBranch, upstreamRef, debrief=False)
 
-        # If we're already up to date, bail now.
-        # Note that we're re-resolving the upstream branch after fetching so we have a fresh target.
-        upstreamBranch = autoDetectUpstream(self.repo, noUpstreamMessage)
-        newUpstreamTarget = upstreamBranch.target
+        # Git still reports the upstream if it's a local branch that was deleted
+        if upstreamRef not in self.repo.references:
+            raise AbortTask(noUpstreamMessage)
+
+        # If we're already up to date, bail now
+        newUpstreamTarget = self.repo.references[upstreamRef].target
         if self.repo.head_commit_id == newUpstreamTarget:
             self.epilog.status = (
                     _p("toolbar", "Pull") + _(":") + " " +
                     _("Your local branch {0} is already up to date with {1}.",
                       tquo(self.repo.head_branch_shorthand),
-                      tquo(upstreamBranch.shorthand)))
+                      tquo(RefPrefix.split(upstreamRef)[1])))
             return
 
         # Let user look at the new state of the graph beneath any dialog boxes.
@@ -315,7 +320,7 @@ class PullBranch(RepoTask):
             silentFastForward = self.repo.config.get_bool("pull.ff")
         except (KeyError, GitError):
             silentFastForward = True
-        yield from self.flowSubtask(MergeBranch, upstreamBranch.name,
+        yield from self.flowSubtask(MergeBranch, upstreamRef,
                                     silentFastForward=silentFastForward, autoFastForwardOptionName="pull.ff")
 
 

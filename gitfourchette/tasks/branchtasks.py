@@ -21,6 +21,27 @@ from gitfourchette.toolbox import *
 logger = logging.getLogger(__name__)
 
 
+def setUpstream(task: RepoTask, localRef: str, upstreamRef: str) -> RepoTask.Flow[None]:
+    """
+    Make a local branch track upstreamRef, typically refs/remotes/..., or
+    another local branch (refs/heads/...). If upstreamRef is empty, remove the
+    branch's upstream.
+
+    Both arguments are full ref names. Git would resolve a short name like
+    "origin/x" to a local branch named "origin/x" if one exists.
+    """
+    prefix, localName = RefPrefix.split(localRef)
+    assert prefix == RefPrefix.HEADS
+
+    task.epilog.effects |= TaskEffects.Upstreams
+
+    if upstreamRef:
+        assert upstreamRef.startswith((RefPrefix.REMOTES, RefPrefix.HEADS))
+        yield from task.flowCallGit("branch", "--set-upstream-to", upstreamRef, localName)
+    else:
+        yield from task.flowCallGit("branch", "--unset-upstream", localName)
+
+
 class SwitchBranch(RepoTask):
     def prereqs(self) -> TaskPrereqs:
         return TaskPrereqs.NoConflicts
@@ -293,7 +314,7 @@ class NewBranchFromCommit(RepoTask):
             if not localName:
                 localName = repo.head.shorthand
 
-        # Collect upstream names and set initial localName (if we haven't been able to set it above).
+        # Collect upstream refnames and set initial localName (if we haven't been able to set it above).
         refsPointingHere = repo.listall_refs_pointing_at(tip)
         upstreams = []
         for r in refsPointingHere:
@@ -301,13 +322,13 @@ class NewBranchFromCommit(RepoTask):
             if prefix == RefPrefix.HEADS:
                 if not localName:
                     localName = shorthand
-                branch = repo.branches[shorthand]
-                if branch.upstream:
-                    upstreams.append(branch.upstream.shorthand)
+                upstream = self.repoModel.trackedUpstreams.get(r, "")
+                if upstream and upstream in repo.references:  # Skip missing upstreams
+                    upstreams.append(upstream)
             elif prefix == RefPrefix.REMOTES:
                 if not localName:
                     _prefix, localName = split_remote_branch_shorthand(shorthand)
-                upstreams.append(shorthand)
+                upstreams.append(r)
 
         # Start with a unique name so the branch validator doesn't shout at us
         forbiddenBranchNames = repo.listall_branches(BranchType.LOCAL)
@@ -334,7 +355,7 @@ class NewBranchFromCommit(RepoTask):
             parent=self.parentWidget())
 
         if suggestUpstream:
-            upstreamIndex = dlg.ui.upstreamComboBox.findText(suggestUpstream)
+            upstreamIndex = dlg.ui.upstreamComboBox.findData(suggestUpstream)
             if upstreamIndex >= 0:
                 dlg.ui.upstreamCheckBox.setChecked(checkUpstream)
                 dlg.ui.upstreamComboBox.setCurrentIndex(upstreamIndex)
@@ -349,16 +370,16 @@ class NewBranchFromCommit(RepoTask):
         recurseSubmodules = dlg.ui.recurseSubmodulesCheckBox.isChecked()
         trackUpstream = ""
         if dlg.ui.upstreamCheckBox.isChecked():
-            trackUpstream = dlg.ui.upstreamComboBox.currentText()
+            trackUpstream = dlg.ui.upstreamComboBox.currentData()
 
         # Create local branch
         self.epilog.effects |= TaskEffects.Refs | TaskEffects.Upstreams
         yield from self.flowCallGit("branch", localName, GitDriver.commitArg(tip))
         self.epilog.status = _("Branch {0} created on commit {1}.", tquo(localName), tquo(shortHash(tip)))
 
-        # Optionally make it track a remote branch
+        # Optionally make it track an upstream branch
         if trackUpstream:
-            yield from self.flowCallGit("branch", "-u", trackUpstream, localName)
+            yield from setUpstream(self, RefPrefix.HEADS + localName, trackUpstream)
 
         # Switch to it last (if user wants to)
         if switchTo:
@@ -387,40 +408,41 @@ class NewBranchFromRef(RepoTask):
         prefix, name = RefPrefix.split(refname)
 
         if prefix == RefPrefix.HEADS:
-            branch = self.repo.branches.local[name]
-            upstream = branch.upstream.shorthand if branch.upstream else ""
+            upstream = self.repoModel.trackedUpstreams.get(refname, "")
             tickUpstream = False
 
         elif prefix == RefPrefix.REMOTES:
-            branch = self.repo.branches.remote[name]
-            upstream = branch.shorthand
-            name = name.removeprefix(branch.remote_name + "/")
+            upstream = refname
+            name = name.removeprefix(self.repo.branches.remote[name].remote_name + "/")
             tickUpstream = True
 
         else:
             raise NotImplementedError(f"Unsupported prefix for refname '{refname}'")
 
-        yield from self.flowSubtask(NewBranchFromCommit, branch.target, name,
+        target = self.repo.references[refname].target
+        yield from self.flowSubtask(NewBranchFromCommit, target, name,
                                     suggestUpstream=upstream, checkUpstream=tickUpstream)
 
 
 class EditUpstreamBranch(RepoTask):
-    def flow(self, localBranchName: str, remoteBranchName: str):
-        # Bail if no-op
-        currentUpstream = self.repo.branches.local[localBranchName].upstream
-        currentUpstreamName = "" if not currentUpstream else currentUpstream.branch_name
-        if remoteBranchName == currentUpstreamName:
+    def flow(self, localRef: str, upstreamRef: str):
+        # Bail if no-op ("git branch --unset-upstream" fails if there's nothing to unset)
+        if upstreamRef:
+            isNoOp = upstreamRef == self.repoModel.trackedUpstreams.get(localRef, "")
+        else:
+            # Same rule as the menu: unset what it shows, even if no local ref tracks it
+            isNoOp = not self.repoModel.upstreamName(localRef)
+        if isNoOp:
             raise AbortTask()
 
-        self.epilog.effects |= TaskEffects.Upstreams
-        if not remoteBranchName:
-            yield from self.flowCallGit("branch", "--unset-upstream", localBranchName)
-        else:
-            yield from self.flowCallGit("branch", "-u", remoteBranchName, localBranchName)
+        yield from setUpstream(self, localRef, upstreamRef)
+
+        _prefix, localBranchName = RefPrefix.split(localRef)
         self.repoModel.prefs.setShadowUpstream(localBranchName, "")  # Clear any shadow upstream
 
-        if remoteBranchName:
-            self.epilog.status = _("Branch {0} now tracks {1}.", tquo(localBranchName), tquo(remoteBranchName))
+        if upstreamRef:
+            _prefix, upstreamName = RefPrefix.split(upstreamRef)
+            self.epilog.status = _("Branch {0} now tracks {1}.", tquo(localBranchName), tquo(upstreamName))
         else:
             self.epilog.status = _("Branch {0} now tracks no upstream.", tquo(localBranchName))
 
@@ -462,85 +484,88 @@ class ResetHead(RepoTask):
 
 
 class FastForwardBranch(RepoTask):
-    def flow(self, localBranchName: str = ""):
-        if not localBranchName:
+    def flow(self, localRef: str = ""):
+        if not localRef:
             self.checkPrereqs(TaskPrereqs.NoUnborn | TaskPrereqs.NoDetached)
-            localBranchName = self.repo.head_branch_shorthand
+            localRef = self.repo.head_branch_fullname
 
-        branch = self.repo.branches.local[localBranchName]
-        upstream: Branch = branch.upstream
-        if not upstream:
+        prefix, localBranchName = RefPrefix.split(localRef)
+        assert prefix == RefPrefix.HEADS
+        upstreamRef = self.repoModel.trackedUpstreams.get(localRef, "")
+        if not upstreamRef or upstreamRef not in self.repo.references:
             raise AbortTask(_("Can’t fast-forward {0} because it isn’t tracking an upstream branch.",
-                              bquo(branch.shorthand)))
+                              bquo(localBranchName)))
+        _prefix, upstreamName = RefPrefix.split(upstreamRef)
 
-        remoteBranchName = upstream.shorthand
+        isCurrentBranch = self.repo.branches.local[localBranchName].is_checked_out()
 
-        upToDate = yield from self._withGit(branch)
+        upToDate = yield from self._withGit(localRef, upstreamRef, isCurrentBranch)
 
         ahead = False
         if upToDate:
-            ahead = upstream.target != branch.target
+            ahead = self.repo.references[upstreamRef].target != self.repo.references[localRef].target
 
-        self.epilog.jumpTo = NavLocator.inRef(RefPrefix.HEADS + localBranchName)
+        self.epilog.jumpTo = NavLocator.inRef(localRef)
 
         if upToDate:
             message = paragraphs(
                 _("No fast-forwarding necessary."),
                 _("Your local branch {0} is ahead of {1}.") if ahead else
                 _("Your local branch {0} is already up to date with {1}."))
-            message = message.format(bquo(localBranchName), bquo(remoteBranchName))
+            message = message.format(bquo(localBranchName), bquo(upstreamName))
             self.epilog.status = stripHtml(message)
             yield from self.flowConfirm(text=message, canCancel=False, dontShowAgainKey="NoFastForwardingNecessary")
 
-    def _withGit(self, branch: Branch):
+    def _withGit(self, localRef: str, upstreamRef: str, isCurrentBranch: bool):
         # Perform merge analysis with libgit2 first
         yield from self.flowEnterWorkerThread()
-        analysis, _mergePref = self.repo.merge_analysis(branch.upstream.target, branch.name)
+        analysis, _mergePref = self.repo.merge_analysis(self.repo.references[upstreamRef].target, localRef)
         yield from self.flowEnterUiThread()
 
         if analysis & MergeAnalysis.UP_TO_DATE:
-            # Local branch is up to date with remote branch, nothing to do.
+            # Local branch is up to date with upstream branch, nothing to do.
             return True
         elif analysis == (MergeAnalysis.NORMAL | MergeAnalysis.FASTFORWARD):
             # Go ahead and fast-forward.
             pass
         elif analysis == MergeAnalysis.NORMAL:
             # Can't FF. Divergent branches?
-            self._onDivergentBranches(branch)  # this will abort
+            self._onDivergentBranches(localRef, upstreamRef, isCurrentBranch)  # this will abort
             raise AssertionError("unreachable")
         else:
             # Unborn or something...
             raise NotImplementedError(f"Cannot fast-forward with {analysis!r}.")
 
         self.epilog.effects |= TaskEffects.Refs
-        if branch.is_checked_out():
+        if isCurrentBranch:
             self.epilog.effects |= TaskEffects.Head
-            args = ["merge", "--ff-only", "--progress", branch.upstream_name]
+            args = ["merge", "--ff-only", "--progress", upstreamRef]
         else:
-            args = ["push", ".", f"{branch.upstream_name}:{branch.name}"]
+            args = ["push", ".", f"{upstreamRef}:{localRef}"]
 
         driver = yield from self.flowCallGit(*args, autoFail=False)
 
         if driver.exitCode() != 0:
-            self._onDivergentBranches(branch)  # this will abort
+            self._onDivergentBranches(localRef, upstreamRef, isCurrentBranch)  # this will abort
             raise AssertionError("unreachable")
 
         return False
 
-    def _onDivergentBranches(self, lb: Branch):
+    def _onDivergentBranches(self, localRef: str, upstreamRef: str, isCurrentBranch: bool):
         parentWidget = self.parentWidget()
-        rb = lb.upstream
+        _prefix, localBranchName = RefPrefix.split(localRef)
+        _prefix, upstreamName = RefPrefix.split(upstreamRef)
 
         text = paragraphs(
-            _("Can’t fast-forward {0} to {1}.", bquo(lb.shorthand), bquo(rb.shorthand)),
+            _("Can’t fast-forward {0} to {1}.", bquo(localBranchName), bquo(upstreamName)),
             _("The branches are divergent."))
         qmb = showWarning(parentWidget, self.name(), text)
 
         # If it's the checked-out branch, suggest merging
-        if lb.is_checked_out():
-            mergeCaption = _("Merge into {0}", lquoe(lb.shorthand))
+        if isCurrentBranch:
+            mergeCaption = _("Merge into {0}", lquoe(localBranchName))
             mergeButton = qmb.addButton(mergeCaption, QMessageBox.ButtonRole.ActionRole)
-            mergeButton.clicked.connect(lambda: MergeBranch.invoke(parentWidget, rb.name))
+            mergeButton.clicked.connect(lambda: MergeBranch.invoke(parentWidget, upstreamRef))
 
         raise AbortTask()
 
