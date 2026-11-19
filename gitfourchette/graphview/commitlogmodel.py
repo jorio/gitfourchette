@@ -73,18 +73,27 @@ class CommitLogModel(QAbstractListModel):
         self._authorColumnX = -1
         self._toolTipZones = {}
         self.commitDiffAB: tuple[Oid, Oid] | None = None
+        self._extraRow = self._currentExtraRow
 
-        if repoModel.truncatedHistory:
-            self._extraRow = SpecialRow.TruncatedHistory
-        elif repoModel.repo.is_shallow:
-            self._extraRow = SpecialRow.EndOfShallowHistory
+    @property
+    def _currentExtraRow(self) -> SpecialRow:
+        """
+        The row below the last commit, for the repo's current state.
+        `_extraRow` keeps it until the log is replaced wholesale.
+        """
+        if self.repoModel.truncatedHistory:
+            return SpecialRow.TruncatedHistory
+        elif self.repoModel.repo.is_shallow:
+            return SpecialRow.EndOfShallowHistory
         else:
-            self._extraRow = SpecialRow.Invalid
+            return SpecialRow.Invalid
 
     def resetCommitSequence(self, nRemovedRows: int = -1, nAddedRows: int = 0):
         if nRemovedRows < 0:
             # Replace log wholesale
             self.beginResetModel()
+            # truncatedHistory may only change when the graph is rebuilt wholesale
+            self._extraRow = self._currentExtraRow
             self.endResetModel()
             return
 
