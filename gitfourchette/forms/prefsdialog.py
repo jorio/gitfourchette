@@ -90,6 +90,7 @@ class PrefsDialog(QDialog):
     ControlQObjectNamePrefix = "prefctl_"
     LocCategoryHeaderSuffix = "_HEADER"
     LocSettingHelpSuffix = "_help"
+    CustomControlFunctionPrefix = "_makeControl_"
 
     @benchmark
     def __init__(self, parent: QWidget, focusOn: str = ""):
@@ -228,6 +229,11 @@ class PrefsDialog(QDialog):
 
         return form
 
+    @staticmethod
+    def _splitCaption(key: str):
+        caption, _sep, suffix = trtables.prefKey(key).partition("#")
+        return caption, suffix
+
     def _newRow(self, key: str) -> tuple[QWidget, QLabel | None, QWidget | QLayout]:
         """
         Build the widgets representing the given setting.
@@ -236,18 +242,13 @@ class PrefsDialog(QDialog):
         """
 
         # Get caption and suffix
-        suffix = ""
-        caption = trtables.prefKey(key)
-        if "#" in caption:
-            caption, suffix = caption.split("#")
-            caption = caption.rstrip()
-            suffix = suffix.lstrip()
+        caption, suffix = self._splitCaption(key)
 
         # Get the value of this setting
         prefValue = prefs.__dict__[key]
 
         # Make the actual control widget
-        control = self.makeControlWidget(key, prefValue, caption)
+        control = self.makeControlWidget(key, prefValue)
         rowWidgets = [control]
 
         # Name the control so that unit tests can find it
@@ -258,7 +259,7 @@ class PrefsDialog(QDialog):
             rowWidgets.append(QLabel(suffix))
 
         if key == "autoFetchMinutes":
-            self.prependCheckBox(rowWidgets, "autoFetch", caption)
+            self.prependCheckBox(rowWidgets, "autoFetch")
 
         # Any help text? Then make a help button for it & set tooltip text on the main control
         tip = trtables.prefKeyNoDefault(key + self.LocSettingHelpSuffix)
@@ -359,125 +360,62 @@ class PrefsDialog(QDialog):
             skipKeys.add("forceQtApi")
             skipKeys.add("pygmentsPlugins")
 
+        # Make sure all keys in skipKeys map to fields in the dataclass
+        if APP_DEBUG:
+            fields = {k for k in prefs.__dict__ if not k.startswith("_")}
+            assert skipKeys <= fields
+
         return skipKeys
 
-    def makeControlWidget(self, key: str, value, caption: str) -> QWidget:
+    def makeControlWidget(self, key: str, value) -> QWidget:
+        customControlFunc = getattr(self, self.CustomControlFunctionPrefix + key, None)
+        if customControlFunc is not None:
+            return customControlFunc(key, value)
+
         valueType = type(value)
 
-        if key == "language":
-            return self.languageControl(key, value)
-        elif key == "qtStyle":
-            return self.qtStyleControl(key, value)
-        elif key == "font":
-            return self.fontControl(key)
-        elif key == "shortTimeFormat":
-            return self.dateFormatControl(key, value, SHORT_DATE_PRESETS)
-        elif key == "pathDisplayStyle":
-            return self.enumControl(key, value, valueType, previewCallback=lambda v: abbreviatePath(SAMPLE_FILE_PATH, v))
-        elif key == "authorDisplayStyle":
-            return self.enumControl(key, value, valueType, previewCallback=lambda v: abbreviatePerson(SAMPLE_SIGNATURE, v))
-        elif key == "shortHashChars":
-            return self.boundedIntControl(key, value, 4, 40)
-        elif key in ("maxRecentRepos", "maxRecentCommitMessages"):
-            return self.boundedIntControl(key, value, 0, 50)
-        elif key == "contextLines":  # staging/discarding individual lines is flaky with 0 context lines
-            return self.boundedIntControl(key, value, 1, 32)
-        elif key == "tabSpaces":
-            return self.boundedIntControl(key, value, 1, 16)
-        elif key == "autoFetchMinutes":
-            return self.boundedIntControl(key, value, 1, 9999)
-        elif key == "syntaxHighlighting":
-            return self.syntaxHighlightingControl(key, value)
-        elif key == "colorblind":
-            return self.colorblindControl(key, value)
-        elif key == "maxCommits":
-            control = self.boundedIntControl(key, value, 0, 999_999_999, 1000)
-            control.setSpecialValueText("\u221E")  # infinity
-            return control
-        elif key == "externalEditor":
-            return self.strControlWithPresets(key, value, ToolPresets.Editors, leaveBlankHint=True)
-        elif key == "externalDiff":
-            return self.strControlWithPresets(
-                key, value, ToolPresets.DiffTools,
-                validate=lambda cmd: ToolCommands.checkCommand(cmd, "$L", "$R"))
-        elif key == "externalMerge":
-            return self.strControlWithPresets(
-                key, value, ToolPresets.MergeTools,
-                validate=lambda cmd: ToolCommands.checkCommand(cmd, "$L", "$R", "$B", "$M"))
-        elif key == "terminal":
-            return self.strControlWithPresets(
-                key, value, ToolPresets.Terminals,
-                validate=lambda cmd: ToolCommands.checkCommand(cmd, "$COMMAND"))
-        elif key == "commands":
-            return self.userCommandTextEditControl(key, value)
-        elif key in ["largeFileThresholdKB", "imageFileThresholdKB", "maxTrashFileKB"]:
-            control = self.boundedIntControl(key, value, 0, 999_999)
-            control.setSpecialValueText("\u221E")  # infinity
-            return control
-        elif key == "gitPath":
-            presets = {}
-            builtInGit = ToolPresets.flatpakBuiltInGit()
-            if builtInGit:
-                presets[_("Built-in git (sandboxed)")] = builtInGit
-            presets[_("Auto-detected system git")] = ToolPresets.defaultGit(hostOnly=True)
-            return self.strControlWithPresets(key, value, presets)
-        elif issubclass(valueType, enum.Enum):
+        if issubclass(valueType, enum.Enum):
             return self.enumControl(key, value, type(value))
-        elif valueType is int:
+
+        if valueType is int:
             return self.intControl(key, value)
-        elif valueType is bool:
+
+        if valueType is bool:
             trueText = trtables.prefKeyNoDefault(key + "_true")
             falseText = trtables.prefKeyNoDefault(key + "_false")
             if trueText or falseText:
                 return self.boolComboBoxControl(key, value, trueName=trueText, falseName=falseText)
             else:
-                return self.boolCheckBoxControl(key, value, caption)
-        else:
-            raise NotImplementedError(f"Write pref widget for {key}")
+                return self.boolCheckBoxControl(key, value)
 
-    @benchmark
-    def languageControl(self, prefKey: str, prefValue: str):
-        defaultCaption = _p("system default language setting", "System default")
-        control = QComboBox(self)
-        control.addItem(defaultCaption, userData="")
-        control.insertSeparator(1)
+        raise NotImplementedError(f"Write pref widget for {key}")
 
-        localeRatios = {}
-        for wipLine in Path(QFile("assets:lang/wip.txt").fileName()).read_text().strip().splitlines():
-            code, ratio = wipLine.split(" ")
-            localeRatios[code] = ratio
-        localeRatios["en"] = "100"
+    def prependCheckBox(self, rowWidgets: list[QWidget], booleanKey: str) -> QCheckBox:
+        """
+        Add a QCheckBox on the same row as an existing widget,
+        controlling whether another pref key is enabled or disabled.
+        """
 
-        localeCodes = availableLocaleCodes()
-        assert "en" not in localeCodes, "English shouldn't have an .mo file"
-        localeCodes.append("en")
+        def enableRowWidgets(enable: bool):
+            for w in rowWidgets:
+                if not isinstance(w, QCheckBox):
+                    w.setEnabled(enable)
 
-        localeNames = {code: localeCodeToLanguageName(code) for code in localeCodes}
-        localeCodes.sort(key=lambda code: "0" if code == "en" else localeNames[code].casefold())
+        booleanValue = prefs.__dict__[booleanKey]
 
-        for code in localeCodes:
-            name = f"{localeNames[code]} ({localeRatios.get(code, '--')}%)"
-            control.addItem(name, code)
+        checkBox = self.boolCheckBoxControl(booleanKey, booleanValue)
+        checkBox.setObjectName(f"prefctl_{booleanKey}")  # Name the control so that unit tests can find it
+        checkBox.checkStateChanged.connect(lambda state: enableRowWidgets(state == Qt.CheckState.Checked))
 
-        control.setCurrentIndex(control.findData(prefValue))
-        control.activated.connect(lambda index: self.assign(prefKey, control.currentData(Qt.ItemDataRole.UserRole)))
-        control.setMaxVisibleItems(20)
+        rowWidgets.insert(0, checkBox)
+        QWidget.setTabOrder(rowWidgets[0], rowWidgets[1])
 
-        return control
+        enableRowWidgets(booleanValue)  # Prime enabled/disabled state
+        return checkBox
 
-    def fontControl(self, prefKey: str):
-        fontControl = FontPicker(self)
-
-        familyKey = prefKey
-        sizeKey = "fontSize"
-
-        def assignFont(family: str, size: int):
-            self.assign(familyKey, family)
-            self.assign(sizeKey, size)
-
-        fontControl.setCurrentFont(self.getMostRecentValue(familyKey), self.getMostRecentValue(sizeKey))
-        fontControl.assign.connect(assignFont)
-        return fontControl
+    # --------------------------------------------------------------------------
+    # Generic controls
+    # --------------------------------------------------------------------------
 
     def strControlWithPresets(self, prefKey, prefValue, presets, leaveBlankHint=False, validate=None):
         control = QComboBoxWithPreview(self)
@@ -504,29 +442,6 @@ class PrefsDialog(QDialog):
             validator.connectInput(control.lineEdit(), validate, mustBeValid=False)
             validator.run()
 
-        return control
-
-    def userCommandTextEditControl(self, prefKey, prefValue):
-        monoFont = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
-        fontMetrics = QFontMetricsF(monoFont)
-
-        control = QPlainTextEdit(self)
-        control.setFont(monoFont)
-        control.setMinimumWidth(round(fontMetrics.horizontalAdvance("x" * 72)))
-        control.setTabStopDistance(fontMetrics.horizontalAdvance(" " * 4))
-
-        highlighter = UserCommandSyntaxHighlighter(control)
-        highlighter.setDocument(control.document())
-
-        control.setPlaceholderText(_(
-            "# Enter custom terminal commands here.\n"
-            "# You can then launch them from the {menu} menu.\n"
-            "# Click {button} below for more information.",
-            menu=tquo(stripAccelerators(_("&Commands"))),
-            button=tquo(_("Handy Reference"))))
-
-        control.setPlainText(prefValue)
-        control.textChanged.connect(lambda: self.assign(prefKey, control.toPlainText()))
         return control
 
     def intControl(self, prefKey, prefValue):
@@ -556,7 +471,8 @@ class PrefsDialog(QDialog):
         control.activated.connect(lambda index: self.assign(prefKey, index == 0))
         return control
 
-    def boolCheckBoxControl(self, prefKey: str, prefValue: bool, caption: str) -> QCheckBox:
+    def boolCheckBoxControl(self, prefKey: str, prefValue: bool) -> QCheckBox:
+        caption, _suffix = self._splitCaption(prefKey)
         control = QCheckBox(caption, self)
         control.setChecked(prefValue)
         control.checkStateChanged.connect(lambda state, k=prefKey: self.assign(k, state == Qt.CheckState.Checked))
@@ -592,7 +508,41 @@ class PrefsDialog(QDialog):
 
         return control
 
-    def qtStyleControl(self, prefKey, prefValue):
+    # --------------------------------------------------------------------------
+    # Custom controls
+    # --------------------------------------------------------------------------
+
+    @benchmark
+    def _makeControl_language(self, prefKey: str, prefValue: str):
+        defaultCaption = _p("system default language setting", "System default")
+        control = QComboBox(self)
+        control.addItem(defaultCaption, userData="")
+        control.insertSeparator(1)
+
+        localeRatios = {}
+        for wipLine in Path(QFile("assets:lang/wip.txt").fileName()).read_text().strip().splitlines():
+            code, ratio = wipLine.split(" ")
+            localeRatios[code] = ratio
+        localeRatios["en"] = "100"
+
+        localeCodes = availableLocaleCodes()
+        assert "en" not in localeCodes, "English shouldn't have an .mo file"
+        localeCodes.append("en")
+
+        localeNames = {code: localeCodeToLanguageName(code) for code in localeCodes}
+        localeCodes.sort(key=lambda code: "0" if code == "en" else localeNames[code].casefold())
+
+        for code in localeCodes:
+            name = f"{localeNames[code]} ({localeRatios.get(code, '--')}%)"
+            control.addItem(name, code)
+
+        control.setCurrentIndex(control.findData(prefValue))
+        control.activated.connect(lambda index: self.assign(prefKey, control.currentData(Qt.ItemDataRole.UserRole)))
+        control.setMaxVisibleItems(20)
+
+        return control
+
+    def _makeControl_qtStyle(self, prefKey, prefValue):
         currentStyleName = prefValue.split(",", 1)[0]
         control = QComboBox(self)
         variantPicker = self._customThemeVariantPickerControl(prefValue)
@@ -660,7 +610,9 @@ class PrefsDialog(QDialog):
 
         return picker
 
-    def dateFormatControl(self, prefKey, prefValue, presets):
+    @benchmark
+    def _makeControl_shortTimeFormat(self, key: str, value: str):
+        presets = SHORT_DATE_PRESETS
         currentDate = QDateTime.currentDateTime()
         sampleDate = QDateTime(QDate(currentDate.date().year(), 1, 30), QTime(9, 45))
         bogusTime = "Wednesday, December 99, 9999 99:99:99 AM"
@@ -670,27 +622,70 @@ class PrefsDialog(QDialog):
 
         def onEditTextChanged(text):
             preview.setText(genPreview(text))
-            self.assign(prefKey, text)
+            self.assign(key, text)
 
         preview = QLabel(bogusTime)
         preview.setEnabled(False)
         preview.setMaximumWidth(preview.fontMetrics().horizontalAdvance(bogusTime))
-        preview.setText(genPreview(prefValue))
+        preview.setText(genPreview(value))
 
         control = QComboBoxWithPreview(self)
         control.setEditable(True)
         for presetName, presetFormat in presets.items():
             control.addItemWithPreview(presetName, presetFormat, genPreview(presetFormat))
-            if prefValue == presetFormat:
+            if value == presetFormat:
                 control.setCurrentIndex(control.count()-1)
         control.setMinimumWidth(200)
-        control.setEditText(prefValue)
+        control.setEditText(value)
         control.editTextChanged.connect(onEditTextChanged)
 
         return boxWidget(control, preview, vertical=True, spacing=0)
 
+    def _makeControl_font(self, key: str, value: str):
+        fontControl = FontPicker(self)
+
+        familyKey = key
+        sizeKey = "fontSize"
+
+        def assignFont(family: str, size: int):
+            self.assign(familyKey, family)
+            self.assign(sizeKey, size)
+
+        fontControl.setCurrentFont(self.getMostRecentValue(familyKey),
+                                   self.getMostRecentValue(sizeKey))
+        fontControl.assign.connect(assignFont)
+        return fontControl
+
+    def _makeControl_pathDisplayStyle(self, key: str, value: PathDisplayStyle):
+        return self.enumControl(
+            key, value, PathDisplayStyle,
+            previewCallback=lambda v: abbreviatePath(SAMPLE_FILE_PATH, v))
+
+    def _makeControl_authorDisplayStyle(self, key: str, value: AuthorDisplayStyle):
+        return self.enumControl(
+            key, value, PathDisplayStyle,
+            previewCallback=lambda v: abbreviatePerson(SAMPLE_SIGNATURE, v))
+
+    def _makeControl_shortHashChars(self, key: str, value: int):
+        return self.boundedIntControl(key, value, 4, 40)
+
+    def _makeControl_maxRecentRepos(self, key: str, value: int):
+        return self.boundedIntControl(key, value, 0, 50)
+
+    def _makeControl_maxRecentCommitMessages(self, key: str, value: int):
+        return self.boundedIntControl(key, value, 0, 50)
+
+    def _makeControl_contextLines(self, key: str, value: int):
+        return self.boundedIntControl(key, value, 1, 32)
+
+    def _makeControl_tabSpaces(self, key: str, value: int):
+        return self.boundedIntControl(key, value, 1, 16)
+
+    def _makeControl_autoFetchMinutes(self, key: str, value: int):
+        return self.boundedIntControl(key, value, 1, 9999)
+
     @benchmark
-    def syntaxHighlightingControl(self, prefKey, prefValue):
+    def _makeControl_syntaxHighlighting(self, prefKey: str, prefValue: str):
         autoCaption = _p("syntax highlighting", "Automatic ({name})", name=PygmentsPresets.Dark if isDarkTheme() else PygmentsPresets.Light)
         offCaption = _p("syntax highlighting", "Off")
 
@@ -724,7 +719,7 @@ class PrefsDialog(QDialog):
 
         return control
 
-    def colorblindControl(self, prefKey, prefValue):
+    def _makeControl_colorblind(self, prefKey: str, prefValue: bool):
         control = QComboBox(self)
         control.addItem(stockIcon("linebg-chip-redgreen"), _("Red and green"), userData=False)
         control.addItem(stockIcon("linebg-chip-colorblind"), _("Colorblind-friendly"), userData=True)
@@ -739,25 +734,66 @@ class PrefsDialog(QDialog):
         control.activated.connect(onPickStyle)
         return control
 
-    def prependCheckBox(self, rowWidgets: list[QWidget], booleanKey: str, caption: str) -> QCheckBox:
-        """
-        Add a QCheckBox on the same row as an existing widget,
-        controlling whether another pref key is enabled or disabled.
-        """
+    def _makeControl_maxCommits(self, key: str, value: int):
+        control = self.boundedIntControl(key, value, 0, 999_999_999, 1000)
+        control.setSpecialValueText("\u221E")  # infinity
+        return control
 
-        def enableRowWidgets(enable: bool):
-            for w in rowWidgets:
-                if not isinstance(w, QCheckBox):
-                    w.setEnabled(enable)
+    def _makeControl_externalEditor(self, key: str, value: str):
+        return self.strControlWithPresets(
+            key, value, ToolPresets.Editors, leaveBlankHint=True)
 
-        booleanValue = prefs.__dict__[booleanKey]
+    def _makeControl_externalDiff(self, key: str, value: str):
+        return self.strControlWithPresets(
+            key, value, ToolPresets.DiffTools,
+            validate=lambda cmd: ToolCommands.checkCommand(cmd, "$L", "$R"))
 
-        checkBox = self.boolCheckBoxControl(booleanKey, booleanValue, caption)
-        checkBox.setObjectName(f"prefctl_{booleanKey}")  # Name the control so that unit tests can find it
-        checkBox.checkStateChanged.connect(lambda state: enableRowWidgets(state == Qt.CheckState.Checked))
+    def _makeControl_externalMerge(self, key: str, value: str):
+        return self.strControlWithPresets(
+            key, value, ToolPresets.MergeTools,
+            validate=lambda cmd: ToolCommands.checkCommand(cmd, "$L", "$R", "$B", "$M"))
 
-        rowWidgets.insert(0, checkBox)
-        QWidget.setTabOrder(rowWidgets[0], rowWidgets[1])
+    def _makeControl_terminal(self, key: str, value: str):
+        return self.strControlWithPresets(
+            key, value, ToolPresets.Terminals,
+            validate=lambda cmd: ToolCommands.checkCommand(cmd, "$COMMAND"))
 
-        enableRowWidgets(booleanValue)  # Prime enabled/disabled state
-        return checkBox
+    def _makeControl_commands(self, key: str, value: str):
+        monoFont = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        fontMetrics = QFontMetricsF(monoFont)
+
+        control = QPlainTextEdit(self)
+        control.setFont(monoFont)
+        control.setMinimumWidth(round(fontMetrics.horizontalAdvance("x" * 72)))
+        control.setTabStopDistance(fontMetrics.horizontalAdvance(" " * 4))
+
+        highlighter = UserCommandSyntaxHighlighter(control)
+        highlighter.setDocument(control.document())
+
+        control.setPlaceholderText(_(
+            "# Enter custom terminal commands here.\n"
+            "# You can then launch them from the {menu} menu.\n"
+            "# Click {button} below for more information.",
+            menu=tquo(stripAccelerators(_("&Commands"))),
+            button=tquo(_("Handy Reference"))))
+
+        control.setPlainText(value)
+        control.textChanged.connect(lambda: self.assign(key, control.toPlainText()))
+        return control
+
+    def _makeControl_gitPath(self, key: str, value: str):
+        presets = {}
+        builtInGit = ToolPresets.flatpakBuiltInGit()
+        if builtInGit:
+            presets[_("Built-in git (sandboxed)")] = builtInGit
+        presets[_("Auto-detected system git")] = ToolPresets.defaultGit(hostOnly=True)
+        return self.strControlWithPresets(key, value, presets)
+
+    def _fileSizeControl(self, key: str, value: int):
+        control = self.boundedIntControl(key, value, 0, 999_999)
+        control.setSpecialValueText("\u221E")  # infinity
+        return control
+
+    _makeControl_largeFileThresholdKB = _fileSizeControl
+    _makeControl_imageFileThresholdKB = _fileSizeControl
+    _makeControl_maxTrashFileKB = _fileSizeControl
