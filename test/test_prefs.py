@@ -4,6 +4,7 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
+import dataclasses
 import textwrap
 
 from gitfourchette import settings
@@ -266,3 +267,21 @@ def testPrefsSyntaxHighlightingAutomaticFollowsTheme(colorTheme):
     assert comboBox.currentData() == PygmentsPresets.Automatic
     assert expectedScheme in comboBox.currentText()
     dlg.reject()
+
+
+def testPrefsDialogCustomControlFunctionsMatchPrefsFields():
+    from gitfourchette.forms.prefsdialog import PrefsDialog
+    from gitfourchette.settings import Prefs
+
+    prefix = PrefsDialog.CustomControlFunctionPrefix
+    functions = {
+        f.removeprefix(prefix) for f in dir(PrefsDialog)
+        if f.startswith(prefix)
+    }
+
+    fields = {
+        f.name for f in dataclasses.fields(Prefs)
+        if not f.name.startswith("_")
+    }
+
+    assert functions <= fields
