@@ -148,7 +148,8 @@ def _mini_stat(path: str) -> _MiniStat:
 def fast_blob_sha1(data: bytes) -> Oid:
     """
     Drop-in replacement for pygit2.hash(). Can be much faster depending on how
-    libgit2 was built (in practice this implementation is never slower).
+    libgit2 was built. In practice, this implementation isn't slower for data
+    larger than ~300 bytes.
     """
     hasher = hashlib.sha1(f"blob {len(data)}\0".encode("ascii"))
     hasher.update(data)
