@@ -19,6 +19,7 @@ from gitfourchette.ipc.ipcserver import GFIpcServer
 from gitfourchette.qt import *
 from gitfourchette.rebase.editmsgautofillserver import EditmsgAutoFillServer
 from gitfourchette.rebase.rebasemodel import RebaseInfo, RebaseLine, RebaseOp, RebasePlan
+from gitfourchette.tasks.indextasks import backUpConflictWork
 from gitfourchette.tasks.repotask import TaskPrereqs, TaskEffects
 from gitfourchette.tasks.repotask import RepoTask, AbortTask
 from gitfourchette.toolbox import *
@@ -217,6 +218,17 @@ class AbortRebase(RepoTask):
                   ),
             ),
         )
+
+        # Aborting a rebase resets every tracked file
+        gitStatus = yield from self.flowCallGit(
+            "--no-optional-locks",
+            "status",
+            "--porcelain=v2",
+            "-z",
+            "--untracked-files=no",
+        )
+        _numEntries, stagedDeltas, unstagedDeltas = gitStatus.readStatusPorcelainV2Z(None)
+        yield from backUpConflictWork(self, {d.new.path for d in stagedDeltas + unstagedDeltas})
 
         self.epilog.effects |= _StandardRebaseTaskEffects
         yield from self.flowCallGit("rebase", "--abort")

@@ -988,6 +988,36 @@ class OpenInDiffTool(RepoTask):
         return ToolProcess.startDiffTool(self.parentWidget(), oldPath, newPath)
 
 
+def backUpConflictWork(task: RepoTask, paths: set[str]) -> RepoTask.Flow[None]:
+    """
+    Copy to the trash those of `paths` (the files that aborting a merge,
+    cherry-pick, revert or rebase will reset) that the user edited since git
+    stopped at the conflicts.
+
+    The edits are what the worktree changed from AUTO_MERGE, the tree that git
+    wrote for the merge it stopped at. Untouched conflicts and cleanly merged
+    files come back by merging again, so they're left out. Without AUTO_MERGE
+    (e.g. a rebase stopped at "edit" on a commit it fast-forwarded), all
+    `paths` are copied.
+    """
+    if not Trash.enabled() or not paths:
+        return
+
+    diff = yield from task.flowCallGit(
+        "--no-optional-locks",
+        "diff",
+        "--name-only",
+        "-z",
+        "AUTO_MERGE",
+        "--",
+        autoFail=False,
+    )
+    if diff.exitCode() == 0:
+        paths = paths & set(diff.stdoutScrollback().split("\0"))
+
+    Trash.backupFiles(task.repo.workdir, sorted(paths))
+
+
 class AbortMerge(RepoTask):
     def flow(self):
         # Aborting resets the files with staged changes or conflicts, and keeps unstaged changes
@@ -1066,6 +1096,8 @@ class AbortMerge(RepoTask):
 
         yield from self.flowConfirm(title=title, text=paragraphs(*lines), verb=englishTitleCase(title),
                                     detailList=[escape(f) for f in abortList])
+
+        yield from backUpConflictWork(self, set(abortList))
 
         self.epilog.effects |= TaskEffects.DefaultRefresh
 

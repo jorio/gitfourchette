@@ -11,6 +11,7 @@ from gitfourchette.codeview.codewindow import CodeWindow
 from gitfourchette.gitdriver import GitConflictSides, GitDeltaFile
 from gitfourchette.nav import NavLocator
 from gitfourchette.porcelain import *
+from gitfourchette.trash import Trash
 from . import reposcenario
 from .util import *
 
@@ -926,3 +927,97 @@ def testWorkdirSafetyCheckDummyMergeEdgeCases():
 
     for case in failCases:
         assert not compare(original, case)
+
+
+@pytest.mark.parametrize("operation", ["merge", "cherry-pick", "revert", "stash-pop", "rebase"])
+def testAbortBacksUpConflictWork(tempDir, mainWindow, operation):
+    """
+    Aborting resets the files the user worked on. Back up what the user edited
+    since git stopped at the conflicts, not what merging again brings back.
+    """
+    wd = initEmptyRepo(tempDir)
+    shell("""
+        for f in resolved.txt halfway.txt untouched.txt clean.txt other.txt; do echo base > $f; done
+        git add . && git commit -qm base
+        git switch -qc side
+        for f in resolved.txt halfway.txt untouched.txt clean.txt; do echo side > $f; done
+        git commit -qam side
+        git switch -q master
+        for f in resolved.txt halfway.txt untouched.txt; do echo master > $f; done
+        git commit -qam master
+    """, wd)
+
+    if operation == "merge":
+        shell("git merge side || true", wd)
+    elif operation == "cherry-pick":
+        shell("git cherry-pick side || true", wd)
+    elif operation == "revert":
+        # Revert master's changes on top of side's, so both touch the same lines
+        shell("""
+            git switch -q side
+            git merge -q -s ours --no-edit master
+            git revert --no-edit master || true
+        """, wd)
+    elif operation == "stash-pop":
+        # Conflicts without an operation in progress: "Reset index" runs "git reset --merge"
+        shell("""
+            git switch -q side
+            for f in resolved.txt halfway.txt untouched.txt; do echo stashed > $f; done
+            git stash -q
+            git switch -q master
+            git stash pop || true
+        """, wd)
+    else:
+        shell("git switch -q side && (git rebase master || true)", wd)
+
+    writeFile(f"{wd}/resolved.txt", "resolved\n")
+    shell("git add resolved.txt", wd)
+    writeFile(f"{wd}/halfway.txt", "halfway\n")
+    writeFile(f"{wd}/other.txt", "other\n")
+
+    # Git 2.34's stash doesn't write AUTO_MERGE, so every file to reset is backed up
+    hasAutoMerge = os.path.isfile(f"{wd}/.git/AUTO_MERGE")
+    untouchedText = readTextFile(f"{wd}/untouched.txt")
+
+    rw = mainWindow.openRepo(wd)
+    findWidgetWithText(rw.mergeBanner.buttons, "abort|reset index").click()
+    acceptQMessageBox(rw, "abort|reset")
+
+    trash = Trash.instance()
+    trash.refreshFiles()
+    backedUp = {f.name.split("---", 1)[1]: f.read_text(encoding="utf-8") for f in trash.trashFiles}
+
+    # A rebase resets every tracked file; the others keep unstaged edits like other.txt
+    expected = {"resolved.txt": "resolved\n", "halfway.txt": "halfway\n"}
+    if operation == "rebase":
+        expected["other.txt"] = "other\n"
+    else:
+        assert readTextFile(f"{wd}/other.txt") == "other\n"
+    if not hasAutoMerge:
+        assert operation == "stash-pop"
+        expected["untouched.txt"] = untouchedText
+    assert backedUp == expected
+
+
+def testAbortRebaseStoppedAtEditBacksUpEdits(tempDir, mainWindow):
+    """
+    A rebase that stops at "edit" on a commit it fast-forwarded writes no
+    AUTO_MERGE: back up every file the abort resets.
+    """
+    wd = initEmptyRepo(tempDir)
+    shell("""
+        echo base > a.txt && echo base > b.txt && git add . && git commit -qm base
+        echo one > a.txt && git commit -qam one
+        echo two > a.txt && git commit -qam two
+        GIT_SEQUENCE_EDITOR="sed -i.bak '1s/^pick/edit/'" git rebase -i HEAD~2
+    """, wd)
+    shell("git rev-parse -q --verify AUTO_MERGE && exit 1 || true", wd)  # make sure we test the fallback
+    writeFile(f"{wd}/b.txt", "edited while stopped\n")
+
+    rw = mainWindow.openRepo(wd)
+    findWidgetWithText(rw.mergeBanner.buttons, "abort rebase").click()
+    acceptQMessageBox(rw, "abort rebase")
+
+    trash = Trash.instance()
+    trash.refreshFiles()
+    assert [f.read_text(encoding="utf-8") for f in trash.trashFiles] == ["edited while stopped\n"]
