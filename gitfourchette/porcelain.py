@@ -869,25 +869,6 @@ class Repo(_VanillaRepository):
             with _suppress(KeyError):
                 del self.config[key]
 
-    def get_reset_merge_file_list(self):
-        self.index.read()
-
-        staged_diff = self.diff('HEAD', None, cached=True)  # staged - index to head
-        unstaged_diff = self.diff(None, None)  # unstaged - index to workdir
-
-        staged_paths = [p.delta.new_file.path for p in staged_diff]
-        unstaged_paths = [p.delta.new_file.path for p in unstaged_diff if p.delta.status != DeltaStatus.CONFLICTED]
-
-        intersection = set(staged_paths).intersection(unstaged_paths)
-
-        if intersection:
-            error = MultiFileError()
-            for path in intersection:
-                error.add_file_error(path, None)
-            raise error
-
-        return staged_paths
-
     def message_without_conflict_comments(self, comment_string: str) -> str:
         """
         MERGE_MSG without the hints that git appends to it on conflicts
