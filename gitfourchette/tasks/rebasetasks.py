@@ -58,6 +58,7 @@ class InteractiveRebase(RepoTask):
 
         driver = yield from self.flowCallGit(
             "-c", "core.abbrev=no",
+            "-c", "core.commentChar=#",  # TODO: Interim until our rebase parser handles commentString (WIP for update-ref support)
             "rebase", "-i", GitDriver.commitArg(ontoCommit),
             env={
                 "GIT_SEQUENCE_EDITOR": sequenceServer.clientCommand(),
@@ -159,6 +160,7 @@ class ExecuteRebase(RepoTask):
         self.epilog.effects |= _StandardRebaseTaskEffects
         driver = yield from self.flowCallGit(
             "-c", "core.abbrev=no",
+            "-c", "core.commentChar=#",  # TODO: Interim until our rebase parser handles commentString (WIP for update-ref support)
             "rebase", "-i", GitDriver.commitArg(newPlan.onto),
             *extraArgs,
             env={
@@ -238,6 +240,7 @@ class ContinueRebase(RepoTask):
         #   added to the todo file)
         # - after fixing conflicts (just leave message intact)
         driver = yield from self.flowCallGit(
+            "-c", "core.commentChar=#",  # TODO: Interim until our rebase parser handles commentString (WIP for update-ref support)
             "rebase", "--continue",
             env={
                 "GIT_EDITOR": EditmsgAutoFillServer(self).clientCommand(),
