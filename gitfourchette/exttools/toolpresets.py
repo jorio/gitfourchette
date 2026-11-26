@@ -36,6 +36,7 @@ class ToolPresets:
         "GVim"          : "gvim -f -d $L $R",
         "IntelliJ IDEA" : "idea diff $L $R",
         "KDiff3"        : "kdiff3 $L $R",
+        "Kommit"        : "kommit diff $L $R",
         "MacVim"        : "mvim -f -d $L $R",
         "Meld"          : "meld $L $R",
         "P4Merge"       : "p4merge $L $R",
@@ -56,6 +57,7 @@ class ToolPresets:
         "GVim"          : "gvim -f -d -c 'wincmd J' $M $L $B $R",
         "IntelliJ IDEA" : "idea merge $L $R $B $M",
         "KDiff3"        : "kdiff3 --merge $B $L $R --output $M",
+        "Kommit"        : "kommit merge $B $L $R $M",
         "MacVim"        : "mvim -f -d -c 'wincmd J' $M $L $B $R",
         "Meld"          : "meld --auto-merge $L $B $R --output=$M",
         "P4Merge"       : "p4merge $B $L $R $M",
@@ -101,20 +103,20 @@ class ToolPresets:
     # Filled in depending on platform
     Terminals: ClassVar[dict[str, str]] = {}
 
-    FlatpakIDs: ClassVar = {
-        "CLion"             : ("CLion",         "com.jetbrains.CLion"),
-        "GVim"              : ("GVim",          "org.vim.Vim"),
-        "IntelliJ IDEA CE"  : ("IntelliJ IDEA", "com.jetbrains.IntelliJ-IDEA-Community"),
-        "PyCharm CE"        : ("PyCharm",       "com.jetbrains.PyCharm-Community"),
-        "Kate"              : ("Kate",          "org.kde.kate"),
-        "KDiff3"            : ("KDiff3",        "org.kde.kdiff3"),
-        "KWrite"            : ("KWrite",        "org.kde.kwrite"),
-        "Meld"              : ("Meld",          "org.gnome.meld"),
-        "VS Code"           : ("VS Code",       "com.visualstudio.code"),
-        "VS Code OSS"       : ("VS Code",       "com.visualstudio.code-oss"),
-        # Terminals
-        "Konsole"           : ("Konsole",       "org.kde.konsole"),
-    }
+    _flatpakEquivalents: ClassVar[dict[str, str]] = {
+        "CLion"             : "com.jetbrains.CLion",
+        "GVim"              : "org.vim.Vim",
+        "IntelliJ IDEA| OSS": "com.jetbrains.IntelliJ-IDEA-Community",
+        "KDiff3"            : "org.kde.kdiff3",
+        "KWrite"            : "org.kde.kwrite",
+        "Kate"              : "org.kde.kate",
+        "Kommit"            : "org.kde.kommit",
+        "Konsole"           : "org.kde.konsole",
+        "Meld"              : "org.gnome.meld",
+        "PyCharm| OSS"      : "com.jetbrains.PyCharm-Community",
+        "VS Code"           : "com.visualstudio.code",
+        "VS Code| OSS"      : "com.visualstudio.code-oss",
+    } if FREEDESKTOP else {}
 
     @classmethod
     def _filterToolPresets(cls):
@@ -158,18 +160,22 @@ class ToolPresets:
                 except KeyError:
                     pass
 
-        if FREEDESKTOP:
-            for name, (alias, flatpakId) in cls.FlatpakIDs.items():
-                k2 = cls.FlatpakNamePrefix + name
-                assert any(
-                    alias in presets for presets in allPresetDicts), f"missing non-flatpak preset for {alias}"
-                for presets in allPresetDicts:
-                    try:
-                        originalCommand = presets[alias]
-                    except KeyError:
-                        continue
-                    newCommand = ToolCommands.replaceProgramTokenInCommand(originalCommand, "flatpak", "run", flatpakId)
-                    presets[k2] = newCommand
+        # Fill in Flatpak presets
+        for key, flatpakId in cls._flatpakEquivalents.items():
+            presetKey, _dummy, suffix = key.partition("|")
+            flatpakKey = cls.FlatpakNamePrefix + presetKey + suffix
+            run = ["flatpak", "run", flatpakId]
+
+            if presetKey in excludeTools:
+                continue
+            assert any(presetKey in presets for presets in allPresetDicts), f"missing non-flatpak preset for {key}"
+
+            for presets in allPresetDicts:
+                try:
+                    command = presets[presetKey]
+                    presets[flatpakKey] = ToolCommands.replaceProgramTokenInCommand(command, *run)
+                except KeyError:
+                    continue
 
         cls.DefaultDiffCommand = cls._postProcessDefaultPreset(defaultDiffPreset, cls.DiffTools)
         cls.DefaultMergeCommand = cls._postProcessDefaultPreset(defaultMergePreset, cls.MergeTools)
