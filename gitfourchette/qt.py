@@ -29,8 +29,6 @@ from contextlib import suppress as _suppress
 from gitfourchette.appconsts import *
 from gitfourchette.versiontuple import versiontuple as _versiontuple
 
-_logger = _logging.getLogger(__name__)
-
 _qtBindingOrder = ["pyqt6", "pyside6", "pyqt5"]
 
 QT5 = False
@@ -63,13 +61,13 @@ if _qtBindingBootPref:
     if _qtBindingBootPref not in _qtBindingOrder:
         # Don't touch default binding order if user passed in an unsupported binding name.
         # Pass _qtBindingBootPref on to application code so it can complain.
-        _logger.warning(f"Unrecognized Qt binding name: '{_qtBindingBootPref}'")
+        logger.warning(f"Unrecognized Qt binding name: '{_qtBindingBootPref}'")
     else:
         # Move preferred binding to front of list
         _qtBindingOrder.remove(_qtBindingBootPref)
         _qtBindingOrder.insert(0, _qtBindingBootPref)
 
-_logger.debug(f"Qt binding order is: {_qtBindingOrder}")
+logger.debug(f"Qt binding order is: {_qtBindingOrder}")
 
 QT_BINDING = ""
 QT_BINDING_VERSION = ""
@@ -110,7 +108,7 @@ for _tentative in _qtBindingOrder:
             QT_BINDING = "PyQt5"
             QT5 = PYQT5 = True
         else:
-            _logger.warning(f"Unsupported Qt binding {_tentative}")
+            logger.warning(f"Unsupported Qt binding {_tentative}")
 
     if QT_BINDING:
         break  # We've successfully imported a binding, stop looking at candidates
@@ -296,11 +294,11 @@ if APP_VERBOSEDEL:
         if app and app.thread() is not QThread.currentThread():
             message += " !!!DANGER!!! QObject destroyed outside of UI thread!"
 
-        _logger.info(message)
+        logger.info(message)
 
     assert not hasattr(QObject, "__del__")
     QObject.__del__ = _QObject_dtor  # type: ignore[attr-defined]
-    _logger.info("Verbose QObject destructors enabled")
+    logger.info("Verbose QObject destructors enabled")
 
 
 # -----------------------------------------------------------------------------
@@ -319,7 +317,7 @@ def _patchMacAppBundleEnvironment():  # pragma: no cover
     envProcess.start()
     didFinish = envProcess.waitForFinished()
     if not didFinish:
-        _logger.warning("Could not merge environment variables")
+        logger.warning("Could not merge environment variables")
         return
 
     envText = envProcess.readAll().data().decode(errors="replace")
@@ -379,7 +377,7 @@ GIT_REPO_ENVIRONMENT_VARIABLES = (
 
 for _var in GIT_REPO_ENVIRONMENT_VARIABLES:
     if _var in _os.environ:
-        _logger.info(f"Ignoring {_var} from the environment")
+        logger.info(f"Ignoring {_var} from the environment")
         del _os.environ[_var]
         INITIAL_ENVIRONMENT.pop(_var, None)
 

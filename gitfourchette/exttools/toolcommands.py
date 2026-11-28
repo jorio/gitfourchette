@@ -6,7 +6,6 @@
 
 import importlib.util
 import itertools
-import logging
 import os
 import re
 import shlex
@@ -21,8 +20,6 @@ from pathlib import Path
 from gitfourchette.localization import *
 from gitfourchette.qt import *
 import gitfourchette.exttools.win32ctrlc
-
-_logger = logging.getLogger(__name__)
 
 _placeholderPattern = re.compile(r"\$[_a-zA-Z0-9]+")
 
@@ -266,7 +263,7 @@ class ToolCommands:
         if directory:
             process.setWorkingDirectory(directory)
         cls.wrapFlatpakCommand(process)
-        _logger.info(f"runSync: {shlex.join([process.program()] + process.arguments())}")
+        logger.info(f"runSync: {shlex.join([process.program()] + process.arguments())}")
         process.setProcessChannelMode(QProcess.ProcessChannelMode.ForwardedErrorChannel)
         process.start()
         didFinish = process.waitForFinished()
@@ -458,7 +455,7 @@ class ToolCommands:
 
         pid = process.processId()
 
-        _logger.info(f"Terminating process {process.program()} (PID {pid})")
+        logger.info(f"Terminating process {process.program()} (PID {pid})")
 
         if not WINDOWS and customSignal > 0 and pid > 0:
             try:

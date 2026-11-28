@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import enum
-import logging
 import warnings
 from collections.abc import Iterable
 from contextlib import suppress
@@ -21,8 +20,6 @@ from gitfourchette.qt import *
 from gitfourchette.repomodel import RepoModel, UC_FAKEREF
 from gitfourchette.repoprefs import RefSort
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 BRANCH_FOLDERS = True
 SYMBOL_AHEAD = "\u2191"

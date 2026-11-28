@@ -8,7 +8,6 @@
 Remote access tasks.
 """
 
-import logging
 from contextlib import suppress
 
 from gitfourchette.forms.pushdialog import PushDialog
@@ -23,8 +22,6 @@ from gitfourchette.tasks.repotask import TaskPrereqs
 from gitfourchette.tasks.branchtasks import MergeBranch
 from gitfourchette.tasks.repotask import AbortTask, RepoTask, TaskEffects
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 def autoDetectUpstream(repo: Repo, noUpstreamMessage: str = ""):

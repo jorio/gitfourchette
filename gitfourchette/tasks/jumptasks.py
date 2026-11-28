@@ -11,7 +11,6 @@ Unlike most other tasks, jump tasks directly manipulate the UI extensively, via 
 """
 
 import dataclasses
-import logging
 import os
 import re
 
@@ -30,8 +29,6 @@ from gitfourchette.tasks.repotask import TaskPrereqs
 from gitfourchette.tasks.loadtasks import LoadPatch, TAbstractDiffDocument, loadUpstreams
 from gitfourchette.tasks.repotask import AbortTask, RepoTask, TaskEffects, RepoGoneError
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 _submoduleIndexLinePattern = re.compile(r"^index ([\da-f]+)\.\.([\da-f]+)", re.MULTILINE)
 

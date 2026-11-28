@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import shlex
 import uuid
 from pathlib import Path
@@ -13,8 +12,6 @@ from gitfourchette import settings
 from gitfourchette.exttools.toolcommands import ToolCommands
 from gitfourchette.ipc.ipcprotocol import GFIpcProtocol
 from gitfourchette.qt import *
-
-logger = logging.getLogger(__name__)
 
 
 class GFIpcServer(QLocalServer):

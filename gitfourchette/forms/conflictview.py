@@ -6,7 +6,6 @@
 
 from __future__ import annotations  # TODO: Remove once we can drop support for Python <= 3.13
 
-import logging
 import os
 from dataclasses import dataclass
 from typing import Literal, ClassVar
@@ -28,8 +27,6 @@ from gitfourchette.repomodel import RepoModel
 from gitfourchette.tasks import HardSolveConflicts, AcceptMergeConflictResolution, OpenMergeTool
 from gitfourchette.tasks.indextasks import PreviewDeltaFile
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 class ConflictView(QWidget):

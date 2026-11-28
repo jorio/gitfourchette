@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import dataclasses
-import logging
 import shlex
 from contextlib import suppress
 from pathlib import Path
@@ -19,8 +18,6 @@ from gitfourchette.localization import *
 from gitfourchette.porcelain import Oid
 from gitfourchette.qt import *
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 try:
     import gitfourchette.mount.treemount

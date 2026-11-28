@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 from collections.abc import Iterable
 from contextlib import suppress
 from typing import Any
@@ -18,8 +17,6 @@ from gitfourchette.nav import NavContext, NavLocator
 from gitfourchette.porcelain import *
 from gitfourchette.qt import *
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 def deltaModeText(om: FileMode, nm: FileMode) -> str:

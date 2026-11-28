@@ -5,7 +5,6 @@
 # -----------------------------------------------------------------------------
 
 import enum
-import logging
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -21,8 +20,6 @@ from gitfourchette.settings import SHORT_DATE_PRESETS, prefs
 from gitfourchette.syntax import ColorScheme, PygmentsPresets
 from gitfourchette.themes import ThemeName, ThemeColors, ThemeAccent
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 SAMPLE_SIGNATURE = Signature("Jean-Michel Tartempion", "jm.tarte@example.com", 0, 0)
 SAMPLE_FILE_PATH = "spam/.ham/eggs/hello.c"

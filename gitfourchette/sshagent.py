@@ -6,13 +6,10 @@
 
 from __future__ import annotations
 
-import logging
 import re
 
 from gitfourchette.exttools.toolcommands import ToolCommands
 from gitfourchette.qt import *
-
-logger = logging.getLogger(__name__)
 
 
 class SshAgent(QProcess):

@@ -6,7 +6,6 @@
 
 import enum
 import itertools
-import logging
 from collections.abc import Iterable
 
 from gitfourchette import settings
@@ -20,8 +19,6 @@ from gitfourchette.qt import *
 from gitfourchette.rebase.rebasemodel import RebaseInfo
 from gitfourchette.repoprefs import RepoPrefs
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 UC_FAKEID = NULL_OID
 "Fake Oid for Uncommitted Changes (aka Working Directory in the UI)."

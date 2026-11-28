@@ -4,14 +4,10 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
-
 from gitfourchette import settings, colors
 from gitfourchette.localization import _
 from gitfourchette.qt import *
 from gitfourchette.toolbox import ActionDef, stockIcon, mixColors
-
-logger = logging.getLogger(__name__)
 
 
 class WhatsNewButton(QToolButton):

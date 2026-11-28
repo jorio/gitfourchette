@@ -5,7 +5,6 @@
 # -----------------------------------------------------------------------------
 
 import itertools
-import logging
 
 from gitfourchette.forms.stashdialog import StashDialog
 from gitfourchette.gitdriver import GitStatus
@@ -17,8 +16,6 @@ from gitfourchette.tasks.indextasks import deleteUntrackedFiles
 from gitfourchette.tasks.repotask import AbortTask, RepoTask, TaskEffects, TaskPrereqs
 from gitfourchette.toolbox import *
 from gitfourchette.trash import Trash
-
-logger = logging.getLogger(__name__)
 
 _indexStatusTable = {
     GitStatus.Added: FileStatus.INDEX_NEW,

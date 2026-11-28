@@ -4,14 +4,10 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
-
 from gitfourchette.appconsts import *
 from gitfourchette.codeview.codehighlighter import CodeHighlighter
 from gitfourchette.diffview.diffdocument import DiffDocument, LineData
 from gitfourchette.syntax import LexJob, ColorScheme
-
-logger = logging.getLogger(__name__)
 
 
 class DiffHighlighter(CodeHighlighter):
