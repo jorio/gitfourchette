@@ -5,14 +5,11 @@
 # -----------------------------------------------------------------------------
 
 import gc
-import logging
 
 import pygit2
 
 from gitfourchette.qt import *
 from gitfourchette.toolbox.qtutils import setFontFeature
-
-logger = logging.getLogger(__name__)
 
 
 class MemoryIndicator(QPushButton):

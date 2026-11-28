@@ -5,15 +5,12 @@
 # -----------------------------------------------------------------------------
 
 import dataclasses
-import logging
 import os
 from pathlib import Path
 from typing import ClassVar
 
 from gitfourchette import jsonfriendly
 from gitfourchette.qt import *
-
-logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass

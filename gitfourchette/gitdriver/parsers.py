@@ -5,17 +5,15 @@
 # -----------------------------------------------------------------------------
 
 import dataclasses
-import logging
 import re
 from pathlib import Path
 from collections.abc import Iterator
 
+from gitfourchette.appconsts import logger
 from gitfourchette.gitdriver.gitdelta import GitDelta, GitStatus
 from gitfourchette.gitdriver.gitdeltafile import GitDeltaFile, GitDeltaSource, FileMode, HexHash0000, HexHashFFFF
 from gitfourchette.gitdriver.gitconflict import GitConflict, GitConflictSides
 from gitfourchette.porcelain import RefPrefix
-
-_logger = logging.getLogger(__name__)
 
 
 # 1 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <path>
@@ -73,7 +71,7 @@ def distillMode(realMode: int) -> FileMode:
         if stripped == (realMode & stripped):
             return gitMode
 
-    _logger.warning(f"cannot map to git FileMode: 0o{realMode:o}")
+    logger.warning(f"cannot map to git FileMode: 0o{realMode:o}")
     return FileMode.UNREADABLE
 
 

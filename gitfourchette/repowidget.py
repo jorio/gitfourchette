@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import os
 import shlex
 import warnings
@@ -36,8 +35,6 @@ from gitfourchette.tasks.misctasks import VerifyGpgQueue
 from gitfourchette.tasks.nettasks import AutoFetchRemotes
 from gitfourchette.tasks.rebasetasks import AbortRebase, ContinueRebase
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 class RepoWidget(QWidget):

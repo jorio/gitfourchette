@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 from contextlib import suppress
 from pathlib import Path
 
@@ -27,8 +26,6 @@ from gitfourchette.repomodel import GpgStatus
 from gitfourchette.tasks.jumptasks import RefreshRepo
 from gitfourchette.tasks.repotask import AbortTask, RepoTask, TaskPrereqs, TaskEffects
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 def readCommentString(task: RepoTask) -> RepoTask.Flow[str]:

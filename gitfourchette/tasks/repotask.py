@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import dataclasses
 import enum
-import logging
 import os
 import shlex
 from collections.abc import Generator, Iterable
@@ -28,8 +27,6 @@ from gitfourchette.toolbox import *
 
 if TYPE_CHECKING:
     from gitfourchette.repowidget import RepoWidget
-
-logger = logging.getLogger(__name__)
 
 # Longer pathspec lists go to git on stdin (Windows caps the whole command line at 32767 characters),
 # so commands that get more than one path must support --pathspec-from-file, or check pathspecsFitCommandLine.
@@ -1216,7 +1213,7 @@ class RepoTaskRunner(QObject):
     def _releaseCurrentTask(self):
         task = self._currentTask
 
-        logger.debug(f"<<< {task} ({self._currentTaskBenchmark.elapsed()*1000:.1f} ms)")
+        logger.debug(f"<<< {task} ({self._currentTaskBenchmark.elapsed() * 1000:.1f} ms)")
         self.progress.emit("", False)
         self._currentTaskBenchmark.__exit__(None, None, None)
 

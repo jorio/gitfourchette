@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import logging
 import os
 import re
 from pathlib import Path
@@ -27,7 +26,6 @@ from gitfourchette.tasks import ApplyPatch, ApplyPatchData
 from gitfourchette.tasks.blametasks import OpenBlameToLine
 from gitfourchette.toolbox import *
 
-logger = logging.getLogger(__name__)
 _emptyDelta = GitDelta()
 
 

@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import os.path
 
 from gitfourchette import settings
@@ -13,8 +12,6 @@ from gitfourchette.localization import *
 from gitfourchette.nav import NavLocator
 from gitfourchette.qt import *
 from gitfourchette.toolbox import *
-
-_logger = logging.getLogger(__name__)
 
 
 class RepoStub(QWidget):
@@ -75,7 +72,7 @@ class RepoStub(QWidget):
         self.setProgress(-1)
 
         if self.taskRunner.isBusy():
-            _logger.debug(f"Interrupting priming task because {self.objectName()} was force closed!")
+            logger.debug(f"Interrupting priming task because {self.objectName()} was force closed!")
             self.taskRunner.killCurrentTask()
             self.taskRunner.joinKilledTask()
 

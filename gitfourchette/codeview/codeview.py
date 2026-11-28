@@ -6,8 +6,6 @@
 
 from __future__ import annotations
 
-import logging
-
 from gitfourchette import settings
 from gitfourchette.application import GFApplication
 from gitfourchette.codeview.codegutter import CodeGutter
@@ -21,8 +19,6 @@ from gitfourchette.nav import NavLocator
 from gitfourchette.qt import *
 from gitfourchette.syntax import ColorScheme
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 class CodeView(QPlainTextEdit):

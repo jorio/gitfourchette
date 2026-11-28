@@ -4,8 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
-
 from gitfourchette import settings
 from gitfourchette.codeview.codewindow import CodeWindow
 from gitfourchette.diffview.diffdocument import DiffDocument
@@ -25,8 +23,6 @@ from gitfourchette.porcelain import *
 from gitfourchette.qt import *
 from gitfourchette.tasks.repotask import RepoTask, TaskEffects, AbortTask
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 LONG_LINE_THRESHOLD = 10_000
 

@@ -9,7 +9,6 @@ from __future__ import annotations as _annotations
 import configparser as _configparser
 import enum as _enum
 import hashlib
-import logging as _logging
 import os as _os
 import re as _re
 import typing as _typing
@@ -62,10 +61,9 @@ from pygit2.enums import (
     SortMode,
 )
 
+from gitfourchette.appconsts import logger
 from gitfourchette.versiontuple import versiontuple
 
-
-_logger = _logging.getLogger(__name__)
 
 NULL_OID = Oid(raw=b'')
 """
@@ -450,7 +448,7 @@ class Repo(_VanillaRepository):
         self._cached_commondir = ""
 
     def __del__(self):
-        _logger.debug("__del__ Repo")
+        logger.debug("__del__ Repo")
         self.free()
 
     @property
@@ -720,7 +718,7 @@ class Repo(_VanillaRepository):
                     commit = self.peel_commit(stash.commit_id)
                     tips.append((f"stash@{{{i}}}", commit))
                 except InvalidSpecError as e:
-                    _logger.info(f"{e} - Skipping stash '{stash.message}'")
+                    logger.info(f"{e} - Skipping stash '{stash.message}'")
 
         # Always add 'HEAD' if we have one.
         # Do so *just* before reinserting the tips in chronological order below.
@@ -751,7 +749,7 @@ class Repo(_VanillaRepository):
 
             if type(ref.target) is not Oid:
                 # Symbolic reference
-                _logger.debug(f"Skipping symbolic reference {ref_key} --> {ref.target}")
+                logger.debug(f"Skipping symbolic reference {ref_key} --> {ref.target}")
                 continue
 
             if ref.target != commit_id:

@@ -6,7 +6,6 @@
 
 import copy
 import gc
-import logging
 import os
 import re
 import warnings
@@ -43,8 +42,6 @@ from gitfourchette.tasks import TaskBook, RepoTaskRunner
 from gitfourchette.tasks.newrepotasks import NewRepo
 from gitfourchette.toolbox import *
 from gitfourchette.trash import Trash
-
-logger = logging.getLogger(__name__)
 
 
 class NoRepoWidgetError(Exception):

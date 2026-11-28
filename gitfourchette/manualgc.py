@@ -14,12 +14,9 @@ garbage at opportune times.
 """
 
 import gc
-import logging
 
-from gitfourchette.appconsts import APP_DEBUG, APP_VERBOSEDEL
+from gitfourchette.appconsts import APP_DEBUG, APP_VERBOSEDEL, logger
 from gitfourchette.qt import QApplication, QThread
-
-_logger = logging.getLogger(__name__)
 
 gc.disable()
 
@@ -32,7 +29,7 @@ def _onAppThread():
 if APP_DEBUG:
     def checkNoGcOnBackgroundThreads(phase, _info):
         if phase == 'start' and not _onAppThread():
-            _logger.warning("!!!DANGER!!! Garbage collection on non-UI thread!")
+            logger.warning("!!!DANGER!!! Garbage collection on non-UI thread!")
 
     gc.callbacks.append(checkNoGcOnBackgroundThreads)
 
@@ -43,8 +40,8 @@ def gcHint():
     for gen, c, t in zip(range(3), gc.get_count(), gc.get_threshold(), strict=True):
         if c <= t:
             if APP_VERBOSEDEL:
-                _logger.debug(f"GC gen {gen}: {c}/{t}, stop")
+                logger.debug(f"GC gen {gen}: {c}/{t}, stop")
             break
         num = gc.collect(gen)
         if APP_VERBOSEDEL:
-            _logger.debug(f"GC gen {gen}: {c}/{t}, {num}")
+            logger.debug(f"GC gen {gen}: {c}/{t}, {num}")

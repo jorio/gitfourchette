@@ -10,9 +10,10 @@ import time
 from collections.abc import Callable
 from typing import ClassVar
 
+from gitfourchette.appconsts import logger
+
 BENCHMARK_LOGGING_LEVEL = 5
 
-logger = logging.getLogger(__name__)
 logging.addLevelName(BENCHMARK_LOGGING_LEVEL, "BENCHMARK")
 
 try:

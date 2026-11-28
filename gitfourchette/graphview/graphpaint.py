@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 from collections.abc import Set
 
 from gitfourchette import colors
@@ -13,8 +12,6 @@ from gitfourchette.graph import Graph, Frame
 from gitfourchette.porcelain import Oid
 from gitfourchette.qt import *
 from gitfourchette.repomodel import UC_FAKEID
-
-logger = logging.getLogger(__name__)
 
 LANE_WIDTH = 10
 LANE_THICKNESS = 2

@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import logging
 import os
 import shlex
 from contextlib import suppress
@@ -24,8 +23,6 @@ from gitfourchette.toolbox import *
 
 if WINDOWS:  # pragma: no cover
     import ctypes
-
-logger = logging.getLogger(__name__)
 
 
 def onLocateTool(prefKey: str, newPath: str):

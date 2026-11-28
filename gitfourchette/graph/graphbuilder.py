@@ -6,17 +6,15 @@
 
 import dataclasses
 import functools
-import logging
 from collections.abc import Sequence, Iterable, Callable, Set
 from typing import cast
 
+from gitfourchette.appconsts import logger
 from gitfourchette.graph.graph import Graph, BatchRow, KF_INTERVAL, Oid, CommitTraits
 from gitfourchette.graph.graphsplicer import GraphSplicer
 from gitfourchette.graph.graphtrickle import GraphTrickle
 from gitfourchette.graph.graphweaver import GraphWeaver
 from gitfourchette.toolbox import Benchmark
-
-logger = logging.getLogger(__name__)
 
 
 def _ensureSet(x) -> set:

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import html
 import io
-import logging
 import os
 import re
 import shlex
@@ -27,8 +26,6 @@ from gitfourchette.gitdriver.parsers import parseGitStatus, parseGitDiffRawZ
 from gitfourchette.porcelain import versiontuple, Oid, EMPTYTREE_OID
 from gitfourchette.qt import *
 from gitfourchette.settings import WhitespaceMode
-
-logger = logging.getLogger(__name__)
 
 
 def argsIf(condition: bool, *args: str) -> tuple[str, ...]:

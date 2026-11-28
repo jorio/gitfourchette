@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -26,8 +25,6 @@ from gitfourchette.tasks.repotask import TaskEffects
 from gitfourchette.tasks.committasks import SetUpGitIdentity
 from gitfourchette.tasks.repotask import RepoTask, AbortTask
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 class EditRepoSettings(RepoTask):

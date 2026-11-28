@@ -5,14 +5,11 @@
 # -----------------------------------------------------------------------------
 
 import enum
-import logging
 from pathlib import Path
 
 from gitfourchette.localization import *
 from gitfourchette.qt import *
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 class DropAction(enum.IntEnum):

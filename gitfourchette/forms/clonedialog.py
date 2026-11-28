@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import re
 import urllib.parse
 from contextlib import suppress
@@ -20,8 +19,6 @@ from gitfourchette.qt import *
 from gitfourchette.repoprefs import RepoPrefs
 from gitfourchette.tasks import RepoTask, RepoTaskRunner
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 def _projectNameFromUrl(url: str) -> str:

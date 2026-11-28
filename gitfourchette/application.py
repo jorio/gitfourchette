@@ -30,8 +30,6 @@ if TYPE_CHECKING:
     from gitfourchette.ipc.ipcserver import GFIpcServer
     from gitfourchette.ipc.singleinstancesocket import SingleInstanceSocket
 
-logger = logging.getLogger(__name__)
-
 
 class GFApplication(QApplication):
     # Constants

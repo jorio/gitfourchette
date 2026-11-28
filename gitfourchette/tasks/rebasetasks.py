@@ -5,7 +5,6 @@
 # -----------------------------------------------------------------------------
 
 import dataclasses
-import logging
 from contextlib import suppress
 from pathlib import Path
 
@@ -22,8 +21,6 @@ from gitfourchette.rebase.rebasemodel import RebaseInfo, RebaseLine, RebaseOp, R
 from gitfourchette.tasks.repotask import TaskPrereqs, TaskEffects
 from gitfourchette.tasks.repotask import RepoTask, AbortTask
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 _StandardRebaseTaskEffects = TaskEffects.Head | TaskEffects.Workdir
 

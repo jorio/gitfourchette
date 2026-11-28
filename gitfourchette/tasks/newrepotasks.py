@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -13,8 +12,6 @@ from gitfourchette.localization import *
 from gitfourchette.qt import *
 from gitfourchette.tasks.repotask import RepoTask, AbortTask
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 class NewRepo(RepoTask):

@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import re
 import shlex
 from contextlib import suppress
@@ -15,8 +14,6 @@ from gitfourchette.gitdriver import GitDriver
 from gitfourchette.localization import _
 from gitfourchette.qt import *
 from gitfourchette.toolbox import stockIcon, tweakWidgetFont, QProcessConnection
-
-logger = logging.getLogger(__name__)
 
 # Extract the verb part from a git command, e.g. "cherry-pick" when the command
 # is "git cherry-pick". See testGitVerbPattern for examples of inputs.

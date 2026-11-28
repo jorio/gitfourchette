@@ -5,7 +5,6 @@
 # -----------------------------------------------------------------------------
 
 import html
-import logging
 import sys
 import traceback
 from collections.abc import Callable
@@ -16,8 +15,6 @@ from gitfourchette.qt import *
 from gitfourchette.toolbox.excutils import shortenTracebackPath
 from gitfourchette.toolbox.qtutils import onAppThread
 from gitfourchette.toolbox.textutils import stripHtml, ulify
-
-logger = logging.getLogger(__name__)
 
 MessageBoxIconName = Literal['warning', 'information', 'question', 'critical']
 

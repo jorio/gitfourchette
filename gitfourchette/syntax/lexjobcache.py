@@ -4,13 +4,11 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 from typing import ClassVar
 
+from gitfourchette.appconsts import logger
 from gitfourchette.syntax.lexjob import LexJob
 from gitfourchette.toolbox.gitutils import shortHash
-
-logger = logging.getLogger(__name__)
 
 
 class LexJobCache:
@@ -44,7 +42,7 @@ class LexJobCache:
 
         cls.cache[fileKey] = job
         cls.totalFileSize += job.fileSize
-        logger.debug(f"Put {shortHash(fileKey)} (tot: {cls.totalFileSize>>10}K)")
+        logger.debug(f"Put {shortHash(fileKey)} (tot: {cls.totalFileSize >> 10}K)")
 
     @classmethod
     def get(cls, fileKey: LexJob.KeyType):
@@ -57,7 +55,7 @@ class LexJobCache:
     def evict(cls, fileKey: LexJob.KeyType):
         job = cls.cache.pop(fileKey)
         cls.totalFileSize -= job.fileSize
-        logger.debug(f"Del {shortHash(fileKey)} (tot: {cls.totalFileSize>>10:,}K)")
+        logger.debug(f"Del {shortHash(fileKey)} (tot: {cls.totalFileSize >> 10:,}K)")
         return job
 
     @classmethod
