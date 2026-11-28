@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import logging
 import shutil
 from pathlib import Path
 from stat import S_ISDIR
@@ -16,8 +15,6 @@ import gitfourchette.pycompat  # noqa: F401 - Path.is_file(follow_symlinks=...) 
 from gitfourchette import settings
 from gitfourchette.qt import *
 from gitfourchette.toolbox import withUniqueSuffix
-
-logger = logging.getLogger(__name__)
 
 
 class Trash:

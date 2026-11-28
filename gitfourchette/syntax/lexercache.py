@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import logging
 import os.path
 import re
 from typing import ClassVar
@@ -15,9 +14,8 @@ import pygments.lexers
 from pygments.lexer import Lexer
 from pygments import __version__ as pygmentsVersion
 
+from gitfourchette.appconsts import logger
 from gitfourchette.toolbox.benchmark import benchmark
-
-logger = logging.getLogger(__name__)
 
 # Override Pygments priorities
 _disambiguations = {
@@ -171,7 +169,7 @@ class LexerCache:
             if False:  # pragma: no cover - replace with 'if True' to debug missing disambiguations
                 overwrite = patternSet.intersection(patternsToLexers)  # type: ignore[unreachable]
                 if overwrite:
-                    logger.warning(f"Missing disambiguation: Lexer '{lexerName}' will take precedence over { { p: patternsToLexers[p] for p in overwrite } }")
+                    logger.warning(f"Missing disambiguation: Lexer '{lexerName}' will take precedence over { {p: patternsToLexers[p] for p in overwrite} }")
 
             patternsToLexers.update(dict.fromkeys(patternSet, lexerName))
 

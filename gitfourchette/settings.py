@@ -24,8 +24,6 @@ from gitfourchette.toolbox.gitutils import AuthorDisplayStyle
 from gitfourchette.toolbox.pathutils import PathDisplayStyle
 from gitfourchette.toolbox.textutils import englishTitleCase
 
-logger = logging.getLogger(__name__)
-
 
 SHORT_DATE_PRESETS = {
     "ISO": "yyyy-MM-dd HH:mm",

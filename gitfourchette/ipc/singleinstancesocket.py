@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import os
 from pathlib import Path
 
@@ -13,8 +12,6 @@ from gitfourchette.ipc.ipcprotocol import GFIpcProtocol
 from gitfourchette.ipc.ipcserver import GFIpcServer
 from gitfourchette.localization import *
 from gitfourchette.qt import *
-
-logger = logging.getLogger(__name__)
 
 
 class SingleInstanceSocket(GFIpcServer):

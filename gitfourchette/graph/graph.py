@@ -7,15 +7,12 @@
 from __future__ import annotations
 
 import bisect
-import logging
 from dataclasses import dataclass
 from collections.abc import Iterable, Iterator, Set
 from typing import ClassVar, Protocol
 
 from gitfourchette.appconsts import *
 from gitfourchette.porcelain import Oid, Signature
-
-logger = logging.getLogger(__name__)
 
 
 class CommitTraits(Protocol):

@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import os
 import stat
 from pathlib import Path
@@ -13,7 +12,7 @@ import mfusepy as fuse
 from pygit2 import Blob, Commit, Object, Tree, Repository, Reference
 from pygit2.enums import ObjectType
 
-logger = logging.getLogger(__name__)
+from gitfourchette.appconsts import logger
 
 
 class TreeMount(fuse.Operations):

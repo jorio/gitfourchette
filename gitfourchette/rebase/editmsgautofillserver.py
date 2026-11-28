@@ -4,15 +4,12 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 from pathlib import Path
 
 from gitfourchette.ipc.ipcprotocol import GFIpcProtocol
 from gitfourchette.ipc.ipcserver import GFIpcServer
 from gitfourchette.qt import *
 from gitfourchette.rebase.rebasemodel import RebaseInfo
-
-logger = logging.getLogger(__name__)
 
 
 class EditmsgAutoFillServer(GFIpcServer):

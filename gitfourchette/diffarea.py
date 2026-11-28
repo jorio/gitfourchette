@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import typing
 from typing import Literal
 
@@ -30,8 +29,6 @@ FileStackPage = Literal["workdir", "commit"]
 DiffStackPage = Literal["text", "special", "conflict"]
 
 FILEHEADER_HEIGHT = 24
-
-logger = logging.getLogger(__name__)
 
 
 def gridPadding():

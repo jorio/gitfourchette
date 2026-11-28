@@ -9,7 +9,6 @@ from __future__ import annotations
 import dataclasses
 import enum
 import filecmp
-import logging
 import shutil
 from typing import ClassVar
 
@@ -19,8 +18,6 @@ from gitfourchette.localization import *
 from gitfourchette.qt import *
 from gitfourchette.toolbox import *
 from gitfourchette.exttools.toolprocess import ToolProcess
-
-logger = logging.getLogger(__name__)
 
 
 class MergeDriver(QObject):

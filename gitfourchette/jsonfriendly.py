@@ -14,21 +14,18 @@ import base64
 import dataclasses
 import enum
 import json
-import logging
 import typing
 from types import NoneType, UnionType, GenericAlias
 from typing import Any
 
 from pygit2 import Signature
 
-from gitfourchette.appconsts import APP_VERSION
+from gitfourchette.appconsts import APP_VERSION, logger
 
 _TPrimitive = str | int | float | bool | None
 _TContainer = list | set | dict | tuple
 _TJsonFriendly = dict | list | _TPrimitive
 _versionKey = "_version"
-
-_logger = logging.getLogger(__name__)
 
 
 class JsonTypeMismatch(TypeError):
@@ -228,7 +225,7 @@ def _decodeDataclass[T](data: _TJsonFriendly, targetType: type[T]) -> T:
             if field.default_factory is dataclasses.MISSING and field.default is dataclasses.MISSING:
                 raise
             else:
-                _logger.warning(f"Falling back to default value for '{name}' ({ex})")
+                logger.warning(f"Falling back to default value for '{name}' ({ex})")
                 continue
 
         kwargs[name] = value

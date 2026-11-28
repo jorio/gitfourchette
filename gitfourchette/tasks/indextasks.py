@@ -5,7 +5,6 @@
 # -----------------------------------------------------------------------------
 
 import difflib
-import logging
 import os
 import shutil
 import stat
@@ -27,8 +26,6 @@ from gitfourchette.qt import *
 from gitfourchette.tasks.repotask import AbortTask, RepoTask, TaskEffects, pathspecsFitCommandLine
 from gitfourchette.toolbox import *
 from gitfourchette.trash import Trash
-
-logger = logging.getLogger(__name__)
 
 
 def _removeReadOnly(func, path, exc):

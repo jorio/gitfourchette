@@ -6,11 +6,11 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Iterable
 from itertools import zip_longest
 from collections.abc import Sequence
 
+from gitfourchette.appconsts import *
 from gitfourchette.graph.graph import (
     ArcJunction,
     BATCHROW_UNDEF,
@@ -22,8 +22,6 @@ from gitfourchette.graph.graph import (
 )
 from gitfourchette.graph.graphweaver import GraphWeaver
 from gitfourchette.toolbox import Benchmark
-
-logger = logging.getLogger(__name__)
 
 
 class GraphSplicer:

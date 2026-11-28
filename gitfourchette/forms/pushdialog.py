@@ -4,7 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
 import shlex
 
 from gitfourchette.forms.brandeddialog import convertToBrandedDialog
@@ -15,8 +14,6 @@ from gitfourchette.porcelain import *
 from gitfourchette.qt import *
 from gitfourchette.repomodel import RepoModel
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 class PushDialog(QDialog):

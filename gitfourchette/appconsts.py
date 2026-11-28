@@ -4,6 +4,7 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
+import logging as _logging
 import sys as _sys
 import os as _os
 from typing import TYPE_CHECKING  # noqa: F401
@@ -65,3 +66,9 @@ if APP_TESTMODE:
     _xdistWorker = _os.environ.get("PYTEST_XDIST_WORKER", "")
     APP_SYSTEM_NAME += "test" + _xdistWorker
     APP_DISPLAY_NAME += "Test" + _xdistWorker
+
+
+logger = _logging.getLogger(APP_SYSTEM_NAME)
+"""
+Application-wide logger
+"""

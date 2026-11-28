@@ -4,15 +4,11 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
-
 from gitfourchette import colors
 from gitfourchette import settings
 from gitfourchette.syntax import ColorScheme, LexJob
 from gitfourchette.qt import *
 from gitfourchette.toolbox import benchmark, CallbackAccumulator
-
-logger = logging.getLogger(__name__)
 
 
 class CodeHighlighter(QSyntaxHighlighter):

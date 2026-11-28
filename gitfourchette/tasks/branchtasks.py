@@ -4,8 +4,6 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-import logging
-
 from gitfourchette.forms.newbranchdialog import NewBranchDialog
 from gitfourchette.forms.resetheaddialog import ResetHeadDialog
 from gitfourchette.forms.textinputdialog import TextInputDialog
@@ -17,8 +15,6 @@ from gitfourchette.qt import *
 from gitfourchette.tasks.committasks import commitsLeftBehind, loadDraftFromMergeMsg
 from gitfourchette.tasks.repotask import AbortTask, RepoTask, TaskPrereqs, TaskEffects
 from gitfourchette.toolbox import *
-
-logger = logging.getLogger(__name__)
 
 
 class SwitchBranch(RepoTask):
