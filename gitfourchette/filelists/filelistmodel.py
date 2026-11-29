@@ -149,10 +149,10 @@ def fileTooltip(
 
 class FileListModel(QAbstractListModel):
     class Role:
-        Delta = Qt.ItemDataRole(Qt.ItemDataRole.UserRole + 0)
-        FilePath = Qt.ItemDataRole(Qt.ItemDataRole.UserRole + 1)
-        Locator = Qt.ItemDataRole(Qt.ItemDataRole.UserRole + 2)
-        Decoration2 = Qt.ItemDataRole(Qt.ItemDataRole.UserRole + 3)  # LFS icons
+        Delta       = qNewUserRole()
+        FilePath    = qNewUserRole()
+        Locator     = qNewUserRole()
+        Decoration2 = qNewUserRole()  # LFS icons
 
     deltas: list[GitDelta]
     fileRows: dict[str, int]

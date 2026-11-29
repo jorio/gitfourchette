@@ -17,8 +17,9 @@ from gitfourchette.nav import PUSH_INTERVAL_MS
 
 
 class RebaseSequenceModel(QAbstractListModel):
-    RebaseLineRole = Qt.ItemDataRole.UserRole
-    RebaseDanglingRole = Qt.ItemDataRole.UserRole + 1
+    class Role:
+        Line = qNewUserRole()
+        Dangling = qNewUserRole()
 
     sequence: TRebaseSequence
 
@@ -141,10 +142,10 @@ class RebaseSequenceModel(QAbstractListModel):
         if role == Qt.ItemDataRole.ToolTipRole and item.op == RebaseOp.FakeStart:
                 return _("The starting commit cannot be modified.")
 
-        if role == RebaseSequenceModel.RebaseLineRole:
+        if role == RebaseSequenceModel.Role.Line:
             return item
 
-        if role == RebaseSequenceModel.RebaseDanglingRole:
+        if role == RebaseSequenceModel.Role.Dangling:
             return item.hexHash == self.danglingHash
 
         return None
@@ -196,7 +197,7 @@ class RebaseSequenceModel(QAbstractListModel):
     def emitUserDataChanged(self, indexes: list[QModelIndex]):
         top = min(indexes, key=QModelIndex.row)
         bottom = max(indexes, key=QModelIndex.row)
-        self.dataChanged.emit(top, bottom, [RebaseSequenceModel.RebaseLineRole])
+        self.dataChanged.emit(top, bottom, [RebaseSequenceModel.Role.Line])
 
 
 class RebaseUndoCommand(QUndoCommand):

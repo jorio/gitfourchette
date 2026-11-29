@@ -853,7 +853,7 @@ def testRebaseUndoRedoCommandCompression(tempDir, mainWindow):
         hashes = []
         for row in range(rebaseDialog.sequenceModel.rowCount()):
             index = rebaseDialog.sequenceModel.index(row)
-            line = index.data(RebaseSequenceModel.RebaseLineRole)
+            line = index.data(RebaseSequenceModel.Role.Line)
             hashes.append(id7(line.hexHash))
         return hashes
 

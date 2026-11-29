@@ -802,7 +802,7 @@ def testIgnorePattern(tempDir, mainWindow, saveTo):
 
     triggerContextMenuAction(rw.dirtyFiles.viewport(), "ignore")
 
-    dlg: IgnorePatternDialog = rw.findChild(IgnorePatternDialog)
+    dlg = findQDialog(rw, "ignore", t=IgnorePatternDialog)
     assert dlg.excludePath == ".gitignore"
     qcbSetIndex(dlg.ui.fileEdit, saveTo)
     dlg.accept()
