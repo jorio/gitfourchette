@@ -403,3 +403,13 @@ def qIsWayland() -> bool:
         return _os.environ.get("XDG_SESSION_TYPE", "").upper() == "WAYLAND"
 
     return "WAYLAND" in QGuiApplication.platformName().upper()
+
+
+_nextUserRole = Qt.ItemDataRole.UserRole + 1
+
+
+def qNewUserRole() -> Qt.ItemDataRole:
+    """ Create a new application-wide user ItemDataRole. """
+    global _nextUserRole
+    _nextUserRole += 1
+    return Qt.ItemDataRole(_nextUserRole)

@@ -53,13 +53,13 @@ class CommitLogModel(QAbstractListModel):
     """ Number of rows to keep track of for ToolTipZones """
 
     class Role:
-        Commit          = Qt.ItemDataRole.UserRole + 0
-        Oid             = Qt.ItemDataRole.UserRole + 1
-        ToolTipZones    = Qt.ItemDataRole.UserRole + 2
-        AuthorColumnX   = Qt.ItemDataRole.UserRole + 3
-        SpecialRow      = Qt.ItemDataRole.UserRole + 4
-        BlameRevision   = Qt.ItemDataRole.UserRole + 5  # for BlameScrubber
-        ComparisonSide  = Qt.ItemDataRole.UserRole + 6  # A/B commit diffs
+        Commit          = qNewUserRole()
+        Oid             = qNewUserRole()
+        ToolTipZones    = qNewUserRole()
+        AuthorColumnX   = qNewUserRole()
+        SpecialRow      = qNewUserRole()
+        BlameRevision   = qNewUserRole()  # for BlameScrubber
+        ComparisonSide  = qNewUserRole()  # A/B commit diffs
 
     repoModel: RepoModel
     _extraRow: SpecialRow
