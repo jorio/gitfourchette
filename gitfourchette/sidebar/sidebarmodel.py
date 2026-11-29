@@ -215,10 +215,10 @@ class SidebarModel(QAbstractItemModel):
     """
 
     class Role:
-        Ref = Qt.ItemDataRole(Qt.ItemDataRole.UserRole + 0)
-        IconKey = Qt.ItemDataRole(Qt.ItemDataRole.UserRole + 1)
-        AheadBehind = Qt.ItemDataRole(Qt.ItemDataRole.UserRole + 2)
-        MissingUpstream = Qt.ItemDataRole(Qt.ItemDataRole.UserRole + 3)
+        Ref             = qNewUserRole()
+        IconKey         = qNewUserRole()
+        AheadBehind     = qNewUserRole()
+        MissingUpstream = qNewUserRole()
 
     @property
     def _parentWidget(self) -> QWidget:

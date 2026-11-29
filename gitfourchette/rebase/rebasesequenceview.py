@@ -53,14 +53,14 @@ class RebaseSequenceView(QListView):
 
         current = itemViewBestIndexOnSelectionChanged(self, selected)
         if current.isValid():
-            rebaseLine = current.data(RebaseSequenceModel.RebaseLineRole)
+            rebaseLine = current.data(RebaseSequenceModel.Role.Line)
             self.commitSelected.emit(rebaseLine.oid)
 
     def effectiveSequence(self) -> TRebaseSequence:
         return [line for line in self.sequenceModel.sequence if not line.op.isFake()]
 
     def selectedRebaseLines(self) -> list[RebaseLine]:
-        lines = [index.data(RebaseSequenceModel.RebaseLineRole) for index in self.selectedIndexes()]
+        lines = [index.data(RebaseSequenceModel.Role.Line) for index in self.selectedIndexes()]
         assert all(isinstance(i, RebaseLine) for i in lines)
         return lines
 
@@ -171,7 +171,7 @@ class RebaseSequenceView(QListView):
         elif event.type() == QEvent.Type.MouseMove and isinstance(event, QMouseEvent):
             pos = event.position().toPoint()
             index = self.indexAt(pos)
-            line = index.data(RebaseSequenceModel.RebaseLineRole)
+            line = index.data(RebaseSequenceModel.Role.Line)
 
             if line and not line.op.isFake() and self._isInPillZone(pos):
                 self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)

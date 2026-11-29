@@ -46,7 +46,7 @@ class IgnorePatternDialog(QDialog):
 
     @property
     def excludePath(self) -> str:
-        return self.ui.fileEdit.currentData(Qt.ItemDataRole.UserRole)
+        return self.ui.fileEdit.currentData(QComboBoxWithPreview.Role.Data)
 
     def validate(self, pattern: str):
         if not pattern:

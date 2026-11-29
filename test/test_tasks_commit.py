@@ -668,7 +668,7 @@ def testDetachHeadOnSameCommitAsCheckedOutBranch(tempDir, mainWindow):
     rw.graphView.setFocus()
     QTest.keyPress(rw.graphView, Qt.Key.Key_Return)
 
-    checkoutDialog: CheckoutCommitDialog = findQDialog(rw, "check.?out commit")
+    checkoutDialog = findQDialog(rw, "check.?out commit", t=CheckoutCommitDialog)
     checkoutDialog.ui.detachHeadRadioButton.setChecked(True)
     checkoutDialog.accept()
 
@@ -690,12 +690,12 @@ def testCommitOnDetachedHead(tempDir, mainWindow):
     assert rw.repo.head_is_detached
     assert rw.repo.head.target == oid
 
-    displayedCommits = qlvGetRowData(rw.graphView, Qt.ItemDataRole.UserRole)
+    displayedCommits = qlvGetRowData(rw.graphView, CommitLogModel.Role.Commit)
     assert rw.repo.head_commit in displayedCommits
 
     rw.diffArea.commitButton.click()
     acceptQMessageBox(rw, "create.+empty commit")
-    commitDialog: CommitDialog = findQDialog(rw, "commit")
+    commitDialog = findQDialog(rw, "commit", t=CommitDialog)
     commitDialog.ui.summaryEditor.setText("hello from detached HEAD")
     commitDialog.accept()
 
@@ -705,7 +705,7 @@ def testCommitOnDetachedHead(tempDir, mainWindow):
     newHeadCommit = rw.repo.head_commit
     assert newHeadCommit.message == "hello from detached HEAD\n"
 
-    displayedCommits = qlvGetRowData(rw.graphView, Qt.ItemDataRole.UserRole)
+    displayedCommits = qlvGetRowData(rw.graphView, CommitLogModel.Role.Commit)
     assert newHeadCommit in displayedCommits
 
 
@@ -719,7 +719,7 @@ def testRevertCommit(tempDir, mainWindow):
     acceptQMessageBox(rw, "do you want to revert")
     acceptQMessageBox(rw, "reverting.+c9ed7bf.+successful")
 
-    commitDialog: CommitDialog = rw.findChild(CommitDialog)
+    commitDialog = findQDialog(rw, "commit", t=CommitDialog)
     assert commitDialog.isVisible()
     assert re.search(r"revert.+delete c.c2-2.txt", commitDialog.ui.summaryEditor.text(), re.I)
     assert re.search(r"revert.+commit.+c9ed7bf", commitDialog.ui.descriptionEditor.toPlainText(), re.I)
@@ -743,7 +743,7 @@ def testRevertKeepsReferencePlaceholderTitle(tempDir, mainWindow):
     acceptQMessageBox(rw, "do you want to revert")
     acceptQMessageBox(rw, "reverting.+c9ed7bf.+successful")
 
-    commitDialog: CommitDialog = rw.findChild(CommitDialog)
+    commitDialog = findQDialog(rw, "commit", t=CommitDialog)
     title = commitDialog.ui.summaryEditor.text()
     commitDialog.reject()  # before asserting, so a failure doesn't leave the dialog open
     assert title == "# *** SAY WHY WE ARE REVERTING ON THE TITLE LINE ***"

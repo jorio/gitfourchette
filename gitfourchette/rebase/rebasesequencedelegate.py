@@ -44,8 +44,8 @@ class RebaseSequenceDelegate(QStyledItemDelegate):
         colorGroup = QPalette.ColorGroup.Active if isActive else QPalette.ColorGroup.Inactive
 
         # Gather data from model
-        item: RebaseLine = index.data(RebaseSequenceModel.RebaseLineRole)
-        isDangling: bool = index.data(RebaseSequenceModel.RebaseDanglingRole)
+        item: RebaseLine = index.data(RebaseSequenceModel.Role.Line)
+        isDangling: bool = index.data(RebaseSequenceModel.Role.Dangling)
 
         # Begin painting
         painter.save()

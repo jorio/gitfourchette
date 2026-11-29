@@ -123,7 +123,7 @@ class RebaseDialog(QDialog):
             return
 
         for index in indexes:
-            line = index.data(RebaseSequenceModel.RebaseLineRole)
+            line = index.data(RebaseSequenceModel.Role.Line)
             line.op = command
 
         self.sequenceModel.emitUserDataChanged(indexes)

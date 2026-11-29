@@ -11,8 +11,8 @@ class QComboBoxWithPreview(QComboBox):
     dataPicked = Signal(object)
 
     class Role:
-        Data = Qt.ItemDataRole.UserRole + 0
-        Preview = Qt.ItemDataRole.UserRole + 1
+        Data    = Qt.ItemDataRole.UserRole
+        Preview = qNewUserRole()
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)
