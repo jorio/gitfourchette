@@ -61,7 +61,8 @@ def main():
     modules = listModules()
 
     for i, module in enumerate(modules, start=1):
-        print(f"\r{100*i//len(modules):3}% ", end="")
+        if sys.stdout.isatty():
+            print(f"\r{100*i//len(modules):3}% ", end="")
 
         dependency = OPTIONAL_DEPENDENCIES.get(module)
         if dependency and importlib.util.find_spec(dependency) is None:
