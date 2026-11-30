@@ -4,7 +4,7 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-from collections.abc import Set
+from collections.abc import Set as AbstractSet
 
 from gitfourchette import colors
 from gitfourchette import settings
@@ -26,7 +26,7 @@ def getColor(laneID):
     return colors.rainbowBright[laneID % len(colors.rainbowBright)]
 
 
-def flattenLanes(frame: Frame, hiddenCommits: Set[Oid]) -> tuple[list[tuple[int, int]], int]:
+def flattenLanes(frame: Frame, hiddenCommits: AbstractSet[Oid]) -> tuple[list[tuple[int, int]], int]:
     """
     Compute columns (horizontal positions) for each lane above and below this row.
     """
@@ -76,7 +76,7 @@ def paintGraphFrame(
         rect: QRect,
         oid: Oid,
         graph: Graph,
-        hiddenCommits: Set[Oid]
+        hiddenCommits: AbstractSet[Oid]
 ):
     try:
         # Get this commit's sequential index in the graph

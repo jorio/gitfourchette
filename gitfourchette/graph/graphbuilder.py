@@ -6,7 +6,7 @@
 
 import dataclasses
 import functools
-from collections.abc import Sequence, Iterable, Callable, Set
+from collections.abc import Sequence, Iterable, Callable, Set as AbstractSet
 from typing import cast
 
 from gitfourchette.appconsts import logger
@@ -175,8 +175,8 @@ class GraphSpliceLoop:
             oldCommitSequence: list[CommitTraits],
             oldHeads: Iterable[Oid],
             newHeads: Iterable[Oid],
-            hideSeeds: Set[Oid] | None = None,
-            localSeeds: Set[Oid] | None = None,
+            hideSeeds: AbstractSet[Oid] | None = None,
+            localSeeds: AbstractSet[Oid] | None = None,
             keyframeInterval=KF_INTERVAL,
     ):
         oldHeads = _ensureSet(oldHeads)

@@ -57,9 +57,11 @@ class ItemViewSearchProvider(SearchProvider):
             start %= numRows
 
         if forward:
+            # start-->last then 0-->start-1
             range1 = range(start, numRows)
-            range2 = range(0, start)
+            range2 = range(start)
         else:
+            # start-->0 then last-->start+1
             range1 = range(start, -1, -1)
             range2 = range(numRows - 1, start, -1)
 
