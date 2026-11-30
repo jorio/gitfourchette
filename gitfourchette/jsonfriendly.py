@@ -8,7 +8,7 @@
 Serialize/deserialize dataclasses to/from JSON-friendly dicts.
 """
 
-from __future__ import annotations  # TODO: Remove once we can drop support for Python <= 3.13
+from __future__ import annotations  # TODO: Remove once we drop Python<3.14
 
 import base64
 import dataclasses
@@ -206,9 +206,9 @@ def _decodeDataclass[T](data: _TJsonFriendly, targetType: type[T]) -> T:
 
         fieldValue = dataDict[name]
 
-        # TODO: Clean this up when we drop "from __future__ import annotations"
-        #       (field types shouldn't be stored as str anymore once that's done)
         if isinstance(field.type, str):
+            # TODO: Remove once we drop Python<3.14 and "from __future__ import annotations"
+            #       (field types shouldn't be stored as str anymore once that's done)
             if typeHints is None:
                 typeHints = typing.get_type_hints(targetType)
             fieldType = typeHints[name]

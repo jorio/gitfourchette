@@ -66,7 +66,7 @@ class GFApplication(QApplication):
         return me
 
     @classmethod
-    def main(cls):
+    def main(cls):  # pragma: no cover
         app = cls(sys.argv)
         app.beginSession()
         returnCode = app.exec()
@@ -188,10 +188,11 @@ class GFApplication(QApplication):
     # -------------------------------------------------------------------------
 
     def createTempDir(self):
+        # GITFOURCHETTE_TEMPDIR is set for the Flatpak testing environment
         path: str | Path = os.environ.get("GITFOURCHETTE_TEMPDIR", "")
         if path:
             pass
-        elif FLATPAK:
+        elif FLATPAK:  # pragma: no cover
             # Flatpak guarantees that "/run/user/1000/app/org.gitfourchette.gitfourchette" sits on a tmpfs,
             # and "/tmp" actually resolves to "/run/user/1000/app/org.gitfourchette.gitfourchette/tmp".
             # Use the real path instead of "/tmp" (QDir.tempPath() default value)
@@ -455,9 +456,9 @@ class GFApplication(QApplication):
             # - PyQt5 doesn't have languageToCode
             # - PyQt6 does, but PyQt6<6.9 returns an empty string
             genericLanguageCode = QLocale.languageToCode(locale.language())
-            if not genericLanguageCode:  # pragma: no cover - PyQt6<6.9
+            if not genericLanguageCode:  # TODO: Remove once we drop PyQt6<6.9
                 raise AttributeError("languageToCode returned empty string")
-        except AttributeError:  # pragma: no cover - Compatibility with Qt 5 and PyQt6<6.9.
+        except AttributeError:  # TODO: Remove once we drop Qt5 & PyQt6<6.9
             genericLanguageCode = languageCode.split("_")[0]
 
         for stem in languageCode, genericLanguageCode:
@@ -553,7 +554,7 @@ class GFApplication(QApplication):
         GitDriver.setGitPath(settings.prefs.gitPath)
         FittedText.enable = settings.prefs.condensedFonts
 
-        if WINDOWS and not APP_TESTMODE:
+        if WINDOWS and not APP_TESTMODE:  # pragma: no cover
             with NonCriticalOperation("Git system-level config search path"):
                 self.syncPygit2SystemLevelConfigSearchPath(qTempDir())
 

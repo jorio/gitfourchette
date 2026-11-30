@@ -377,8 +377,7 @@ class LoadPatch(RepoTask):
         patch = driver.stdoutScrollback()
 
         # Don't display large diffs (legacy pygit2 version)
-        # TODO: Remove this once we drop support for pygit2 <= 1.19.1
-        if not GitDeltaFile.SupportsFastSizeBallpark and 0 < maxFileSize < len(patch):  # pragma: no cover (old pygit2)
+        if not GitDeltaFile.SupportsFastSizeBallpark and 0 < maxFileSize < len(patch):  # TODO: Remove once we drop pygit2<=1.19.1
             return SpecialDiffError.fileTooLarge(len(patch), maxFileSize, locator, image=False, legacy=True)
 
         # Building the diff document on the background thread lets the user

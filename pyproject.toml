@@ -127,10 +127,8 @@ exclude_lines = [
     "if not APP_TESTMODE:",
     "if APP_FREEZE_\\w+:",
     "if APP_VERBOSEDEL:",
-    "if MACOS:",
-    "if WINDOWS:",
-    "if FLATPAK:",
-    "if (PYSIDE6|PYQT5|QT5):",  # CI runs coverage with pyqt6
+    "if APPIMAGE:",
+    "if PYINSTALLER_MEIPASS:",
     "if not BRANCH_FOLDERS:",
 
     # Don't complain about abstract methods, they aren't run:

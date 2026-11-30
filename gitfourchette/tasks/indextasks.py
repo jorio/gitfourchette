@@ -38,7 +38,7 @@ def _removeReadOnly(func, path, exc):
             or os.path.islink(path)
             or os.path.isjunction(path)):
         raise exc
-    else:  # pragma: no cover - Windows only
+    else:
         os.chmod(path, stat.S_IWRITE)
         func(path)
 
@@ -529,7 +529,7 @@ class HardSolveConflicts(RepoTask):
         stageArgs = ["--object-id"] + [f.id for f in stages]
 
         # Git<2.43 doesn't support merge-file --object-id. Dump blobs to temp files.
-        if not GitDriver.supportsMergeFileObjectId():  # pragma: no cover
+        if not GitDriver.supportsMergeFileObjectId():
             # Write empty file for a missing stage (can't pass /dev/null on Windows)
             stageArgs = [
                 writeTemporaryFile(repo.peel_blob(f.id).data if f else b"", parent=self).fileName()

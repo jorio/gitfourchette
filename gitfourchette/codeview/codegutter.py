@@ -66,7 +66,7 @@ class CodeGutter(QWidget):
         font and document. The base implementation returns 0 (no gutter);
         subclasses must override this function.
         """
-        if type(self) is not CodeGutter:  # pragma: no cover
+        if type(self) is not CodeGutter:
             raise NotImplementedError("CodeGutter subclasses must override this function")
         return 0
 

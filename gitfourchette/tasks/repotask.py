@@ -1335,7 +1335,7 @@ class ProcessWrapper(QObject):
         process = self.process
         assert self._didStart
 
-        if QT5 and process.state() == QProcess.ProcessState.NotRunning:  # pragma: no cover
+        if QT5 and process.state() == QProcess.ProcessState.NotRunning:
             # Qt 5 may enter NotRunning immediately in forceSerial mode
             pass
         else:

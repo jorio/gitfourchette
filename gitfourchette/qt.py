@@ -309,7 +309,7 @@ if APP_VERBOSEDEL:
 # paths to homebrew apps, because those are set up in ~/.zprofile. So, get the
 # environment from a login shell and merge it into ours.
 
-def _patchMacAppBundleEnvironment():  # pragma: no cover
+def _patchMacAppBundleEnvironment():
     envProcess = QProcess(None)
     envProcess.setProgram("/bin/zsh")
     envProcess.setArguments(["-ilc", "env -0"])
@@ -336,7 +336,7 @@ def _patchMacAppBundleEnvironment():  # pragma: no cover
         INITIAL_ENVIRONMENT[k] = v
 
 
-if MACOS and (PYINSTALLER_MEIPASS or APP_DEBUG):  # pragma: no cover
+if MACOS and (PYINSTALLER_MEIPASS or APP_DEBUG):
     _patchMacAppBundleEnvironment()
 
 
