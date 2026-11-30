@@ -158,14 +158,7 @@ ignore = [
     'F403',
     'F405',
     'I001',
-    'PIE808',
-    'PLC0415',
-    'PLR1730',
-    'PYI025',
-    'SIM105',
-    'SIM108',
     'SIM114',
-    'SIM300',
 ]
 
 [tool.ruff.lint.per-file-ignores]

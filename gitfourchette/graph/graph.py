@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import bisect
 from dataclasses import dataclass
-from collections.abc import Iterable, Iterator, Set
+from collections.abc import Iterable, Iterator, Set as AbstractSet
 from typing import ClassVar, Protocol
 
 from gitfourchette.appconsts import *
@@ -327,7 +327,7 @@ class Arc:
         ca = int(self.closedAt)
         return (0 <= ca < row) or (0 <= ca == self.openedAt <= row)
 
-    def isVisible(self, hiddenCommits: Set[Oid], row: int, filterJunctionRows=BatchRow.__lt__) -> bool:
+    def isVisible(self, hiddenCommits: AbstractSet[Oid], row: int, filterJunctionRows=BatchRow.__lt__) -> bool:
         # FAIL if closing commit is hidden.
         if self.closedBy in hiddenCommits:
             return False
@@ -359,7 +359,7 @@ class Frame:
     openArcs: list[Arc | None]  # Arcs that have not resolved their parent commit yet
     lastArc: Arc
 
-    def arcsClosedByCommit(self, hiddenCommits: Set[Oid] | None = None):
+    def arcsClosedByCommit(self, hiddenCommits: AbstractSet[Oid] | None = None):
         if APP_DEBUG:
             # Assume that all the arcs in solvedArcs are either None, or are closed by this commit.
             assert all(arc is None or arc.closedAt == self.row for arc in self.solvedArcs)
@@ -374,7 +374,7 @@ class Frame:
 
         return gen
 
-    def arcsOpenedByCommit(self, hiddenCommits: Set[Oid] | None = None):
+    def arcsOpenedByCommit(self, hiddenCommits: AbstractSet[Oid] | None = None):
         row = int(self.row)
         gen = (arc for arc in self.openArcs if arc and arc.openedAt == row)
 
@@ -386,7 +386,7 @@ class Frame:
 
         return gen
 
-    def arcsPassingByCommit(self, hiddenCommits: Set[Oid] | None = None, filterJunctionRows=BatchRow.__lt__):
+    def arcsPassingByCommit(self, hiddenCommits: AbstractSet[Oid] | None = None, filterJunctionRows=BatchRow.__lt__):
         row = int(self.row)
         gen = (arc for arc in self.openArcs if arc and arc.openedAt != row)
 
@@ -396,7 +396,7 @@ class Frame:
 
         return gen
 
-    def junctionsAtCommit(self, hiddenCommits: Set[Oid]):
+    def junctionsAtCommit(self, hiddenCommits: AbstractSet[Oid]):
         row = int(self.row)
         for arc in self.arcsPassingByCommit(hiddenCommits, BatchRow.__eq__):
             # TODO: We're looking at all the junctions here, but isVisible (via getArcsPassingByCommit)
@@ -483,7 +483,7 @@ class Frame:
 
         return theList
 
-    def flattenLanes(self, hiddenCommits: Set[Oid]) -> tuple[list[tuple[int, int]], int]:
+    def flattenLanes(self, hiddenCommits: AbstractSet[Oid]) -> tuple[list[tuple[int, int]], int]:
         """Flatten the lanes so there are no unused columns in-between the lanes."""
 
         row = int(self.row)
@@ -761,8 +761,7 @@ class Graph:
 
         # Get a starting keyframe for a row <= the desired row.
         kfID = self.getBestKeyframeID(row)
-        if kfID < 0:
-            kfID = 0
+        kfID = max(0, kfID)  # default to kf#0 if no kf found (-1)
 
         # Fast-forward to the next keyframe with a row >= the desired row.
         while kfID < len(self.keyframes) and self.keyframes[kfID].row < row:
