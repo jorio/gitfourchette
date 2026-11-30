@@ -4,6 +4,7 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
+import importlib.metadata
 import json
 import sys
 from textwrap import dedent
@@ -64,7 +65,8 @@ class AboutDialog(QDialog):
 
         try:
             from gitfourchette.mount.treemount import fuse
-            fuseInfo = _("with {0}", f"FUSE {fuse.fuse_version_major}.{fuse.fuse_version_minor}")
+            mfusepyVersion = importlib.metadata.version("mfusepy")
+            fuseInfo = f"{mfusepyVersion}, FUSE {fuse.fuse_version_major}.{fuse.fuse_version_minor}"
         except (ImportError, OSError, AttributeError):
             fuseInfo = _("(not available)")
 
