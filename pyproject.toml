@@ -83,6 +83,7 @@ log_format = "%(levelname)-7s %(module)-16s%(lineno)4d | %(message)s"
 # Coverage
 
 [tool.coverage.run]
+relative_files = true  # so we can combine coverage files from cross-platform CI runners
 source = [
     "gitfourchette/",
 ]
