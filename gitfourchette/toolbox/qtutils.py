@@ -6,7 +6,6 @@
 
 import itertools
 import math
-import os
 import warnings
 from collections.abc import Callable
 from pathlib import Path
@@ -24,63 +23,53 @@ SupportedImageSuffixes = {'.' + fmt.data().decode('ascii', errors='replace')
 
 
 def openFolder(path: str):
+    assert Path(path).is_dir(), f"not a directory: {path}"
     QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
 
-def showInFolder(path: str):  # pragma: no cover (platform-specific)
+def showInFolder(pathStr: str):
     """
-    Show a file or folder with explorer/finder.
-    Source for Windows & macOS: https://stackoverflow.com/a/46019091/3388962
+    Select a path in the file manager.
     """
-    path = os.path.abspath(path)
-    isdir = os.path.isdir(path)
+    path = Path(pathStr)
+    assert path.is_absolute()
 
+    # Test mode: Ensure we're airgapped so we don't actually start the host's file manager
     if APP_TESTMODE:
-        pass
+        assert QProcess.__name__ == "MockQProcess"
+        if HAS_QTDBUS:
+            assert QDBusInterface.__name__ == "MockQDBusInterface"
 
-    elif FREEDESKTOP and HAS_QTDBUS:
-        # https://www.freedesktop.org/wiki/Specifications/file-manager-interface
+    # macOS: Show in Finder
+    if MACOS and 0 == QProcess.execute("/usr/bin/open", ["-R", str(path)]):
+        return
+
+    # Windows: Select in explorer.exe (comma at end of "/SELECT," isn't a typo)
+    if WINDOWS and QProcess.startDetached("explorer", ["/SELECT,", str(path)]):
+        return
+
+    # DBus: FileManager1
+    # https://www.freedesktop.org/wiki/Specifications/file-manager-interface
+    # TODO: Investigate "StartupId" arg (currently ""). Forward DESKTOP_STARTUP_ID? I haven't seen any DE set it.
+    if FREEDESKTOP and HAS_QTDBUS:
         iface = QDBusInterface("org.freedesktop.FileManager1", "/org/freedesktop/FileManager1")
-        if iface.isValid():
-            if PYQT5 or PYQT6:
+        try:
+            if iface.isValid():
                 # PyQt5/6 needs the array of strings to be spelled out explicitly.
-                if PYQT5:
-                    stringType = QMetaType.Type.QString
-                else:
-                    stringType = QMetaType.Type.QString.value
-                dbusArgs = QDBusArgument()
-                dbusArgs.beginArray(stringType)  # type: ignore[call-overload]  # inaccurate stubs?
-                dbusArgs.add(path)
-                dbusArgs.endArray()
-            else:
-                # Thankfully, PySide6 is more pythonic here.
-                dbusArgs = [path]  # type: ignore[assignment]  # consider only PyQt6 for type checking
-            iface.call("ShowItems", dbusArgs, "")
+                # PySide6 could take list[str], but use the same implementation for consistency.
+                uris = QDBusArgument()
+                uris.beginArray(QMetaType.Type.QString if PYQT5 else QMetaType.Type.QString.value)  # type: ignore[call-overload]  # inaccurate stubs?
+                uris.add(str(path)) if not PYSIDE6 else uris.appendVariant(str(path))  # type: ignore[attr-defined]  # ignore PySide6-specific call
+                uris.endArray()
+                reply = iface.call("ShowItems", uris, "")
+                if reply and reply.type() != QDBusMessage.MessageType.ReplyMessage:
+                    warnings.warn(reply.errorMessage())
+                return
+        finally:
             iface.deleteLater()
-            return
 
-    elif WINDOWS:
-        if not isdir:  # If it's a file, select it within the folder.
-            args = ['/select,', path]
-        else:
-            args = [path]  # If it's a folder, open it.
-        if QProcess.startDetached('explorer', args):
-            return
-
-    elif MACOS and not isdir:
-        args = [
-            '-e', 'tell application "Finder"',
-            '-e', 'activate',
-            '-e', F'select POSIX file "{path}"',
-            '-e', 'end tell',
-            '-e', 'return'
-        ]
-        if not QProcess.execute('/usr/bin/osascript', args):
-            return
-
-    # Fallback.
-    dirPath = path if os.path.isdir(path) else os.path.dirname(path)
-    openFolder(dirPath)
+    # Fallback: Open folder (not file!) via desktop services
+    openFolder(str(path if path.is_dir() else path.parent))
 
 
 def onAppThread():

@@ -17,6 +17,60 @@ from .util import *
 from . import reposcenario
 
 
+@contextmanager
+def MockShowInFolderContext(monkeypatch, forceQDesktopServices: bool = False):
+    """
+    Mock QProcess, QDBusInterface and QDesktopServices to test showInFolder or
+    QDesktopServices.openUrl.
+
+    Yield a function returning a tuple[bool, str].
+    bool: whether we got the path from QDesktopServices.
+    str: the path.
+    """
+    result = []
+
+    class MockQProcess:
+        @classmethod
+        def execute(cls, *a):
+            result.append(a[1][-1])
+            return 0
+        @classmethod
+        def startDetached(cls, *a): return 0 == cls.execute(*a)
+
+    class MockQDBusInterface:
+        def __init__(self, *a): pass
+        def call(self, *a): result.append(a[1][0][0])
+        def isValid(self): return True
+        def deleteLater(self): pass
+
+    # Must mock QDBusArgument because the bindings can't extract values from it (?)
+    class MockQDBusArgument(list):
+        def beginArray(self, t): self.append([])
+        def add(self, v): self[-1].append(v)
+        def endArray(self): pass
+        appendVariant = add  # PySide6 compat
+
+    from gitfourchette.toolbox import qtutils
+    monkeypatch.setattr(qtutils, "QProcess", MockQProcess)
+    if qtutils.HAS_QTDBUS:
+        monkeypatch.setattr(qtutils, "QDBusInterface", MockQDBusInterface)
+        monkeypatch.setattr(qtutils, "QDBusArgument", MockQDBusArgument)
+
+    if forceQDesktopServices:
+        monkeypatch.setattr(qtutils, "MACOS", False)
+        monkeypatch.setattr(qtutils, "WINDOWS", False)
+        monkeypatch.setattr(qtutils, "HAS_QTDBUS", False)
+
+    with MockDesktopServicesContext() as services:  # Fallback
+        def getResult():
+            if result:
+                return False, result[0]
+            else:
+                return True, services.lastUrlAsLocalFile()
+
+        yield getResult
+
+
 def testParentlessCommitFileList(tempDir, mainWindow):
     wd = unpackRepo(tempDir)
     rw = mainWindow.openRepo(wd)
@@ -679,7 +733,8 @@ def testFileListChangePathDisplayStyle(tempDir, mainWindow):
         assert expectedElideMode == fileList.textElideMode()
 
 
-def testFileListShowInFolder(tempDir, mainWindow):
+@pytest.mark.parametrize("forceQDesktopServices", [False, True])
+def testFileListShowInFolder(tempDir, mainWindow, monkeypatch, forceQDesktopServices):
     wd = unpackRepo(tempDir)
     rw = mainWindow.openRepo(wd)
 
@@ -691,11 +746,16 @@ def testFileListShowInFolder(tempDir, mainWindow):
     rw.jump(NavLocator.inCommit(Oid(hex="f73b95671f326616d66b2afb3bdfcdbbce110b44"), "a/a1"), check=True)
     assert ["a/a1"] == qlvGetRowData(rw.committedFiles)
 
-    with MockDesktopServicesContext() as services:
+    with MockShowInFolderContext(monkeypatch, forceQDesktopServices) as getPath:
         triggerContextMenuAction(rw.committedFiles.viewport(), "open folder")
-        url = services.urls[-1]
-        assert url.isLocalFile()
-        assert Path(wd, "a").samefile(url.toLocalFile())
+
+        fromDesktopServices, path = getPath()
+
+        if fromDesktopServices:
+            assert Path(wd, "a").samefile(path)
+        else:
+            assert not forceQDesktopServices
+            assert Path(wd, "a/a1").samefile(path)
 
 
 @pytest.mark.parametrize("clickType", ["middle", "double"])
@@ -734,7 +794,7 @@ def testSpecialClickToStageFile(tempDir, mainWindow, clickType):
 
 @pytest.mark.parametrize("click", ["middle", "double"])
 @pytest.mark.parametrize("action", [v for v in FileListClick if v != FileListClick.Stage])
-def testFileListSpecialClickActions(tempDir, mainWindow, click, action):
+def testFileListSpecialClickActions(tempDir, mainWindow, click, action, monkeypatch):
     scratchPath = f"{tempDir.name}/external diff tool scratch file.txt"
     editorCommand = getShimCommand("editor.py", scratchPath, "$L", "$R")
 
@@ -746,9 +806,10 @@ def testFileListSpecialClickActions(tempDir, mainWindow, click, action):
     rw = mainWindow.openRepo(wd)
 
     clickPos = QPoint(2, 2)
+    selectedPath = Path(wd, "a/a1.txt")
 
     # Unstage file by special-clicking
-    with MockDesktopServicesContext() as services:
+    with MockShowInFolderContext(monkeypatch) as getPath:
         mouseSpecialClick(rw.stagedFiles.viewport(), click, clickPos)
 
     if action == FileListClick.Nothing:
@@ -757,13 +818,19 @@ def testFileListSpecialClickActions(tempDir, mainWindow, click, action):
         blameWindow = findWindow(r"Blame.+a\/a1\.txt", BlameWindow)
         blameWindow.close()
     elif action == FileListClick.Edit:
-        assert Path(wd, "a", "a1.txt").samefile(services.lastUrlAsLocalFile())
+        fromDesktopServices, path = getPath()
+        assert fromDesktopServices
+        assert selectedPath.samefile(path)
     elif action == FileListClick.DiffTool:
         paths = readTextFile(scratchPath, wait=True).strip().splitlines()
         assert paths[0].endswith("[HEAD]a1@c9ed7bf.txt")
         assert paths[1].endswith("[STAGED]a1.txt")
     elif action == FileListClick.Folder:
-        assert Path(wd, "a").samefile(services.lastUrlAsLocalFile())
+        fromDesktopServices, path = getPath()
+        if fromDesktopServices:
+            assert selectedPath.parent.samefile(path)
+        else:
+            assert selectedPath.samefile(path)
     else:
         raise NotImplementedError(f"unknown action {action}")
 
