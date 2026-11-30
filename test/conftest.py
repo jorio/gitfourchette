@@ -224,6 +224,7 @@ def mainWindow(request, qtbot: QtBot, caplog: pytest.LogCaptureFixture) -> Itera
 
     # Don't leak tooltips
     qt.QToolTip.hideText()
+    waitUntilTrue(lambda: not qt.QToolTip.isVisible())
 
     # Purge leaked windows (that includes unclosed modal dialogs)
     leakedWindows = []
