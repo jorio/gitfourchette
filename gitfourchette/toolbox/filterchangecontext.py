@@ -20,11 +20,11 @@ class FilterChangeContext:
     def __enter__(self):
         try:  # Qt 6.9+
             self.model.beginFilterChange()
-        except AttributeError:  # pragma: no cover - TODO: Remove once we can drop compatibility with Qt <6.9
+        except AttributeError:  # TODO: Remove once we drop Qt<6.9
             pass  # Let __exit__ do the actual work
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         try:  # Qt 6.10+
             self.model.endFilterChange(QSortFilterProxyModel.Direction.Rows)
-        except AttributeError:  # pragma: no cover - TODO: Remove once we can drop compatibility with Qt <6.10
+        except AttributeError:  # TODO: Remove once we drop Qt<6.10
             self.model.invalidateFilter()

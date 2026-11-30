@@ -42,7 +42,7 @@ def _iconOverrideTable() -> dict[str, str]:
     iconTheme = QIcon.themeName().casefold()
 
     # Use native warning icon in all contexts on Mac & Windows
-    if MACOS or WINDOWS:  # pragma: no cover
+    if MACOS or WINDOWS:
         overrides["achtung"] = "SP_MessageBoxWarning"
 
     # Override Ubuntu default theme's scary red icon for warnings
@@ -157,7 +157,7 @@ def stockIconImgTag(iconId: str, size: int = 16) -> str:
 
     # Neither PyQt5 nor PySide6 support QTextDocument.setDefaultResourceProvider(),
     # so we can't pass our internal URL. Use a PNG file in the temp dir.
-    if not QT_RESOURCE_PROVIDER_OK:  # pragma: no cover
+    if not QT_RESOURCE_PROVIDER_OK:
         internalSrc = src
         src = f"{qTempDir()}/icon-{hash(internalSrc) & 0xFFFFFFFF:x}.png"
         if not Path(src).exists():
