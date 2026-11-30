@@ -8,6 +8,7 @@
 import argparse
 import importlib.util
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ from pathlib import Path
 import pytest
 
 WINDOWS = sys.platform == "win32"
+CI_ARGS = shlex.split("-v --color=yes --report-chars=fswE --cov --with-network")
 
 
 def die(message: str):
@@ -37,6 +39,14 @@ def run():
     parser.add_argument("-g", "--live-logging", action="store_true", help="enable live logging (recommended with -1)")
     if WINDOWS:
         parser.add_argument("--bash", help="where to find bash.exe to run shell scripts")
+    parser.add_argument("--ci", action="store_true", help="add CI default args")
+
+    try:
+        ciArgIndex = sys.argv.index("--ci")
+        sys.argv[ciArgIndex : ciArgIndex+1] = CI_ARGS
+        isCI = True
+    except ValueError:
+        isCI = False
 
     args, forwardArgs = parser.parse_known_args()
     extraArgs = []
@@ -76,7 +86,9 @@ def run():
             die("*** Live logging won't work with parallel tests. Please pass -1 or drop -g.")
 
     if args.cov:
-        extraArgs.extend(["--cov=gitfourchette", "--cov-report=term", "--cov-report=html"])
+        extraArgs.extend(["--cov=gitfourchette", "--cov-report=term"])
+        if not isCI:
+            extraArgs.append("--cov-report=html")
 
     os.environ["PYTEST_QT_API"] = args.qt
     exitCode = pytest.main(extraArgs + forwardArgs)

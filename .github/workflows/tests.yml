@@ -9,7 +9,7 @@ on:
       "linux-312-pyqt6-old": {type: boolean, default: false}
       "linux-313-pyqt6"    : {type: boolean, default: false}
       "linux-314-pyqt6"    : {type: boolean, default: false}
-      "linux-315-pyqt6-cov": {type: boolean, default: true}
+      "linux-315-pyqt6"    : {type: boolean, default: true}
       "linux-315-pyside6"  : {type: boolean, default: false}
       "macos-315-pyqt6"    : {type: boolean, default: false}
       "win32-315-pyqt6"    : {type: boolean, default: false}
@@ -38,7 +38,7 @@ jobs:
       - id: set
         run: python .github/workflows/testmatrix.py >> "$GITHUB_OUTPUT"
 
-  ruff-mypy:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -46,7 +46,7 @@ jobs:
         with: {python-version: 3.15, cache: 'pip'}
       - run: sudo apt -q update && sudo apt -q install libegl1  # minimal dependency to import qt.py from checkimports.py
       - run: pip install 'pyqt6<6.12'  # QtGui.pyi from PyQt6 6.12 causes mypy errors as of 10/2026
-      - run: pip install -e .[lint,pyqt6]
+      - run: pip install --only-deps .[lint,pyqt6]
       - run: ruff check
       - run: mypy
         if: '!cancelled()'  # run mypy even if ruff failed above
@@ -85,18 +85,21 @@ jobs:
 
     - run: ${{ matrix.pip-command }}
 
-    - run: ${{ matrix.test-command }} -1 -m notParallelizableOnWindows
+    - run: ${{ matrix.test-command }}
+      env:
+        COVERAGE_FILE: .coverage.${{ matrix.name }}
+
+    - run: ${{ matrix.test-command }} -1 -m notParallelizableOnWindows --cov-append
       if: ${{ runner.os == 'Windows' }}
       shell: pwsh  # win32ctrlc interferes with other shells
+      env:
+        COVERAGE_FILE: .coverage.${{ matrix.name }}
 
-    - run: ${{ matrix.test-command }}
-
-    - name: Upload coverage report
-      uses: actions/upload-artifact@v7
-      if: ${{ matrix.coverage }}
+    - uses: actions/upload-artifact@v7
       with:
-        path: coverage_html_report
-        name: coverage_run${{ github.run_number }}_${{ matrix.name }}
+        path: .coverage.${{ matrix.name }}
+        archive: false
+        include-hidden-files: true
 
   flatpak:
     needs: prepare-matrix
@@ -134,7 +137,39 @@ jobs:
         flatpak install --noninteractive --user ${{ needs.prepare-matrix.outputs.flatpakref }}
         flatpak list
 
-    - run: dbus-launch ./pkg/flatpak/test_as_flatpak.sh -v --color=yes --report-chars=fswE --with-network --with-fuse
+    - run: dbus-launch ./pkg/flatpak/test_as_flatpak.sh --ci --with-fuse
+      env:
+        COVERAGE_FILE: .coverage.${{ github.job }}
 
     # Uninstall Flatpak before caching
     - run: flatpak uninstall --noninteractive --no-related --keep-ref --delete-data $APP_FLATPAK_ID || true
+
+    - uses: actions/upload-artifact@v7
+      with:
+        path: .coverage.${{ github.job }}
+        archive: false
+        include-hidden-files: true
+
+  coverage-report:
+    needs: [test-matrix, flatpak]
+    if: ${{ always() }}  # even if dependencies fail
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: 3.15, cache: 'pip'}
+      - run: pip install coverage
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: .coverage.*
+          merge-multiple: true
+      - run: |
+          coverage combine
+          coverage report
+          coverage html
+      - uses: actions/upload-artifact@v7
+        with:
+          path: coverage_html_report
+          name: ${{ github.job }}-${{ github.run_number }}

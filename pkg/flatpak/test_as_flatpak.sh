@@ -42,7 +42,9 @@ else
 
     # --ignore-installed: Override the Flatpak's possibly partial installs of the test dependencies
     # (e.g. we might have stripped things from pygments, which is a dependency of pytest)
-    pip --cache-dir="$GITFOURCHETTE_TEMPDIR/pip-cache" --disable-pip-version-check install --ignore-installed pytest pytest-xdist pytest-qt
+    pip --disable-pip-version-check \
+      --cache-dir="$GITFOURCHETTE_TEMPDIR/pip-cache" \
+      install --ignore-installed --only-deps .[test]
 fi
 
 pip list
