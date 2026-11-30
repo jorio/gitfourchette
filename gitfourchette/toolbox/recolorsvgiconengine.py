@@ -148,7 +148,7 @@ class RecolorSvgIconEngine(QIconEngine):
     def pixmap(self, size: QSize, mode: QIcon.Mode, state: QIcon.State):
         if not QT5:
             key = f"{self.basePixmapKey},{size.width()},{size.height()},{mode.value},{state.value}"
-        else:  # pragma: no cover
+        else:
             key = f"{self.basePixmapKey},{size.width()},{size.height()},{mode},{state}"
         pixmap = QPixmapCache.find(key)
         if pixmap is not None:

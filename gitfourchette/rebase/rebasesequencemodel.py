@@ -4,7 +4,7 @@
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
 
-from __future__ import annotations  # TODO: Remove once we can drop support for Python <= 3.13
+from __future__ import annotations  # TODO: Remove once we drop Python<3.14
 
 from typing import Any
 

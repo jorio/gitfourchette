@@ -100,7 +100,7 @@ class RebaseSequenceDelegate(QStyledItemDelegate):
         elif item.op.isEditable():
             if item.payload:
                 hint = _("reworded")
-            elif MACOS:  # pragma: no cover
+            elif MACOS:
                 hint = _("double-click to reword")
             else:
                 hint = _("double-click/{key} to reword", key="F2")

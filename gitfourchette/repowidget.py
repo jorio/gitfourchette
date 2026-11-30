@@ -823,7 +823,7 @@ class RepoWidget(QWidget):
             self.replaceWithStub(jumpTo, maxCommits)
         elif url.authority() == "prefs":
             self.openPrefs.emit(simplePath)
-        else:  # pragma: no cover
+        else:
             warnings.warn(f"Unsupported authority in internal link: {url.toDisplayString()}")
 
     # -------------------------------------------------------------------------

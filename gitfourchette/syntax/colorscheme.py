@@ -140,9 +140,8 @@ class ColorScheme:
         if cls._cachedPreviews:
             return cls._cachedPreviews
 
-        # pygments.styles.STYLES appeared in Pygments 2.17,
-        # but we're maintaining backwards compatibility with old Pygments versions for now.
-        if not hasattr(pygments.styles, 'STYLES'):  # pragma: no cover
+        # pygments.styles.STYLES appeared in Pygments 2.17.
+        if not hasattr(pygments.styles, 'STYLES'):  # TODO: Remove once we drop Pygments<2.17
             withPlugins = True
 
         if withPlugins:

@@ -204,9 +204,9 @@ class GitDeltaFile:
                 # Fall back to workdir stat
                 pass
 
-        if self.isIdValid() and not self.SupportsFastSizeBallpark:  # pragma: no cover (Odb.read_header missing in old versions of pygit2)
+        if self.isIdValid() and not self.SupportsFastSizeBallpark:  # TODO: Remove once we drop pygit2<=1.19.1
+            # Odb.read_header missing in old versions of pygit2.
             # The mere act of looking up a blob can be much slower than Odb.read_header for large blobs!
-            # TODO: Remove once we can stop supporting pygit2 <= 1.19.1
             try:
                 return repo.peel_blob(self.id).size
             except KeyError:

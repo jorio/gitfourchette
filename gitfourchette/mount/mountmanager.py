@@ -22,7 +22,7 @@ from gitfourchette.toolbox import *
 try:
     import gitfourchette.mount.treemount
     fuseImportError = None
-except (ImportError, OSError) as exc:  # pragma: no cover
+except (ImportError, OSError) as exc:
     fuseImportError = exc
     logger.info(f"FUSE not available: {fuseImportError}")
 

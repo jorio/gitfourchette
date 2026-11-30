@@ -21,7 +21,7 @@ from gitfourchette.qt import *
 from gitfourchette.settings import prefs
 from gitfourchette.toolbox import *
 
-if WINDOWS:  # pragma: no cover
+if WINDOWS:
     import ctypes
 
 
@@ -115,7 +115,7 @@ def windowsExtension(name: str) -> str:
 
 def isRunnableFile(path: str) -> bool:
     """True if the OS would run this file instead of opening it."""
-    if WINDOWS:  # pragma: no cover
+    if WINDOWS:
         ext = windowsExtension(Path(path).name)
         if not ext:  # Windows shows an app picker (but AssocIsDangerous("") says True)
             return False
@@ -125,10 +125,10 @@ def isRunnableFile(path: str) -> bool:
 
 def editInSystemTextEditor(path: str) -> bool:
     """Open a file in the OS's text editor without running it. False if the OS can't."""
-    if WINDOWS:  # pragma: no cover
+    if WINDOWS:
         # The "edit" verb opens scripts (.bat, .vbs, .ps1...) in Notepad; executables don't have one
         return ctypes.windll.shell32.ShellExecuteW(None, "edit", path, None, None, 1) > 32  # type: ignore[attr-defined]
-    if MACOS:  # pragma: no cover
+    if MACOS:
         pathObj = Path(path)
         if not pathObj.is_file():  # Not on .app bundles (folders): TextEdit shows an error
             return False
