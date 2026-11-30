@@ -1035,11 +1035,10 @@ class Repo(_VanillaRepository):
         # See if this file is subject to any filters
         try:
             filters = self.load_filter_list(path)
-        except AttributeError:  # pragma: no cover (old pygit2 compatibility)
-            # TODO: Remove this once we can stop supporting pygit2 <= 1.19.1.
-            #       This applies filters, but it also writes the resulting blob
-            #       to the ODB on disk, which isn't optimal for transient contents
-            #       that may change frequently (unstaged files).
+        except AttributeError:  # TODO: Remove once we drop pygit2<=1.19.1
+            # This applies filters, but it also writes the resulting blob to the
+            # ODB on disk, which isn't optimal for transient contents that may
+            # change frequently (unstaged files).
             oid = self.create_blob_fromworkdir(path)
             blob = self.peel_blob(oid)
             return blob.data

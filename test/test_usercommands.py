@@ -23,7 +23,7 @@ def commandsScratchFile(tempDir, mainWindow):
 
     if not WINDOWS:
         terminalShim = "/bin/sh -c $COMMAND"
-    else:  # pragma: no cover
+    else:
         bash = os.environ.get("TESTWINDOWSBASH", "TESTWINDOWSBASH_was_not_set")
         terminalShim = shlex.quote(bash) + " -c $COMMAND"
 

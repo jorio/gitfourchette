@@ -76,7 +76,7 @@ class GitDriver(QProcess):
         tokens = list(args)
 
         # Patch "git config" commands for the older syntax of git <= 2.45
-        if tokens[0] == "config" and not cls.supportsConfigSubcommands():  # pragma: no cover
+        if tokens[0] == "config" and not cls.supportsConfigSubcommands():
             if tokens[1] == "get" and {"--all", "--show-names", "--regexp"} <= set(tokens):
                 # git <= 2.45 only has the old syntax "--get-regexp" for "get --all --show-names --regexp"
                 # (man git-config, DEPRECATED MODES)

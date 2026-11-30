@@ -37,7 +37,7 @@ class SignatureForm(QWidget):
         self.ui.setupUi(self)
         try:
             self.ui.timeEdit.setTimeZone(QTimeZone.systemTimeZone())
-        except AttributeError:  # pragma: no cover - TODO: Remove once we can drop compatibility with Qt <6.7.
+        except AttributeError:  # TODO: Remove once we drop Qt<6.7
             self.ui.timeEdit.setTimeSpec(Qt.TimeSpec.LocalTime)
         self.primeTimeOffsetComboBox()
 

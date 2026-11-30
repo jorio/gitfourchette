@@ -333,7 +333,7 @@ class CodeView(QPlainTextEdit):
     # Context menu
 
     def contextMenuActions(self, clickedCursor: QTextCursor) -> list[ActionDef]:
-        if type(self) is not CodeView:  # pragma: no cover
+        if type(self) is not CodeView:
             raise NotImplementedError("CodeView subclasses must override this function")
 
         return []

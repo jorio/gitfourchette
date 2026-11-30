@@ -185,7 +185,7 @@ def asyncMessageBox(
     }
 
     # macOS doesn't have a titlebar for message boxes, so put the title in the text
-    if MACOS and macShowTitle:  # pragma: no cover
+    if MACOS and macShowTitle:
         text = f"<p><b>{title}</b></p>{text}"
 
     qmb = QMessageBox(

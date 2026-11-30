@@ -199,7 +199,7 @@ class ToolCommands:
 
     @classmethod
     def wrapFlatpakCommand(cls, process: QProcess, detached=False):
-        if not FREEDESKTOP:  # pragma: no cover
+        if not FREEDESKTOP:
             return
 
         program = process.program()
@@ -469,7 +469,7 @@ class ToolCommands:
 
         if WINDOWS:
             # Detect unit tests that aren't annotated with @pytest.mark.notParallelizableOnWindows
-            if APP_TESTMODE and os.environ.get("PYTEST_XDIST_WORKER", ""):
+            if APP_TESTMODE and os.environ.get("PYTEST_XDIST_WORKER", ""):  # pragma: no cover
                 currentTest = os.environ.get("PYTEST_CURRENT_TEST", "???")
                 exitMessage = (f"!!! '{currentTest}' is trying to kill a subprocess, so it should "
                                f"be annotated with @pytest.mark.notParallelizableOnWindows !!!")

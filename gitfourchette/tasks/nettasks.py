@@ -178,7 +178,7 @@ class FetchRemotes(RepoTask):
             *argsIf(bool(singleRemoteName), "--no-all", "--", singleRemoteName))
 
         # Old git: no --porcelain support, don't attempt to parse the ref table
-        if not GitDriver.supportsFetchPorcelain():  # pragma: no cover
+        if not GitDriver.supportsFetchPorcelain():
             return
 
         updatedRefs = driver.readFetchPorcelainUpdatedRefs()
@@ -209,7 +209,7 @@ class AutoFetchRemotes(RepoTask):
 
         if driver.exitCode() == 0:
             # Old git: no --porcelain support, don't attempt to parse the ref table
-            if not GitDriver.supportsFetchPorcelain():  # pragma: no cover
+            if not GitDriver.supportsFetchPorcelain():
                 return
 
             updatedRefs = driver.readFetchPorcelainUpdatedRefs()
@@ -253,7 +253,7 @@ class FetchRemoteBranch(RepoTask):
             remoteBranch)
 
         # Old git: no --porcelain support, don't attempt to parse the ref table
-        if not GitDriver.supportsFetchPorcelain():  # pragma: no cover
+        if not GitDriver.supportsFetchPorcelain():
             return
 
         updatedRefs = driver.readFetchPorcelainUpdatedRefs()
