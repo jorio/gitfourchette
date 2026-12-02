@@ -108,57 +108,71 @@ def testNewBranchThenSwitchBlockedByConflicts(tempDir, mainWindow):
     assert repo.head_branch_shorthand == 'master'
 
 
-@pytest.mark.parametrize("branchSettings", [("master", "origin/master"), ("no-parent", "origin/no-parent")])
-def testSetUpstreamBranch(tempDir, mainWindow, branchSettings: tuple[str, str]):
+@pytest.mark.parametrize("branchSettings", [
+    ("master", "origin/master", "origin/master"),
+    ("no-parent", "origin/no-parent", "origin/no-parent"),
+    ("upstream-gone", "origin/does-not-exist", "origin/master"),
+])
+def testSetUpstreamBranch(
+        tempDir,
+        mainWindow,
+        branchSettings: tuple[str, str, str]
+):
     wd = unpackRepo(tempDir)
+
+    # Prepare a branch with a missing upstream
+    shell("""
+        git branch upstream-gone 6db9c2e
+        git config branch.upstream-gone.remote origin
+        git config branch.upstream-gone.merge refs/heads/does-not-exist
+    """, wd)
+
     rw = mainWindow.openRepo(wd)
     repo = rw.repo
 
-    def isUpstreamBold():
-        upstreamIndex = rw.sidebar.indexForRef(f"refs/remotes/{upstreamName}")
-        upstreamFont: QFont = upstreamIndex.data(Qt.ItemDataRole.FontRole)
-        return upstreamFont is not None and upstreamFont.bold()
+    def isUpstreamBold(upstreamName: str):
+        index = rw.sidebar.indexForRef(f"refs/remotes/{upstreamName}")
+        font: QFont = index.data(Qt.ItemDataRole.FontRole)
+        return font is not None and font.bold()
 
-    branchName, upstreamName = branchSettings
+    branchName, oldUpstream, newUpstream = branchSettings
     isCurrentBranch = branchName == "master"
-    upstreamMenuRegex = upstreamName.replace('/', '.')
+    oldUpstreamRegex = oldUpstream.replace('/', '.')  # can't use slashes in menu helpers
+    newUpstreamRegex = newUpstream.replace('/', '.')
 
-    assert repo.branches.local[branchName].upstream_name == f"refs/remotes/{upstreamName}"
+    assert repo.branches.local[branchName].upstream_name == f"refs/remotes/{oldUpstream}"
 
     node = rw.sidebar.findNodeByRef(f"refs/heads/{branchName}")
 
+    # Check tooltip
     toolTip = rw.sidebar.nodeToFilterIndex(node).data(Qt.ItemDataRole.ToolTipRole)
     assert re.search(rf"{branchName}.+local branch", toolTip, re.IGNORECASE)
     assert (branchName == "master") == bool(re.search(r"checked.out", toolTip, re.IGNORECASE))
-    assert re.search(rf"upstream.+{upstreamName}", toolTip, re.IGNORECASE)
-    assert not isCurrentBranch or isUpstreamBold()
+    if branchName == "upstream-gone":
+        assert re.search(rf"upstream missing.+{oldUpstream}", toolTip, re.IGNORECASE)
+    else:
+        assert re.search(rf"upstream.+{oldUpstream}", toolTip, re.IGNORECASE)
+    assert not isCurrentBranch or isUpstreamBold(oldUpstream)
 
     # Clear tracking reference
     menu = rw.sidebar.makeNodeMenu(node)
-    originMasterAction = findMenuAction(menu, rf"upstream branch/{upstreamMenuRegex}")
-    stopTrackingAction = findMenuAction(menu, r"upstream branch/stop tracking")
-    assert originMasterAction.isChecked()
-    stopTrackingAction.trigger()
+    upstreamAction = findMenuAction(menu, rf"upstream branch/{oldUpstreamRegex}")
+    trackingAction = findMenuAction(menu, r"upstream branch/stop tracking")
+    assert upstreamAction.isChecked()
+    trackingAction.trigger()
     assert repo.branches.local[branchName].upstream is None
-    assert not isUpstreamBold()
+    assert not isUpstreamBold(oldUpstream)
 
-    # Change tracking back to original upstream branch
-    menu = rw.sidebar.makeNodeMenu(node)
-    originMasterAction = findMenuAction(menu, rf"upstream branch/{upstreamMenuRegex}")
-    notTrackingAction = findMenuAction(menu, r"upstream branch/not tracking")
-    assert not originMasterAction.isChecked()
-    assert notTrackingAction.isChecked()
-    originMasterAction.trigger()
-    assert repo.branches.local[branchName].upstream == repo.branches.remote[upstreamName]
-    assert not isCurrentBranch or isUpstreamBold()
-
-    # Do that again to cover no-op case
-    menu = rw.sidebar.makeNodeMenu(node)
-    originMasterAction = findMenuAction(menu, rf"upstream branch/{upstreamMenuRegex}")
-    assert originMasterAction.isChecked()
-    originMasterAction.trigger()
-    assert repo.branches.local[branchName].upstream == repo.branches.remote[upstreamName]
-    assert not isCurrentBranch or isUpstreamBold()
+    # Change to new upstream branch (twice to cover no-op)
+    for i in range(2):
+        menu = rw.sidebar.makeNodeMenu(node)
+        upstreamAction = findMenuAction(menu, rf"upstream branch/{newUpstreamRegex}")
+        trackingAction = findMenuAction(menu, r"upstream branch/(not|stop) tracking")
+        assert (i == 0) != upstreamAction.isChecked()
+        assert (i == 0) == trackingAction.isChecked()
+        upstreamAction.trigger()
+        assert repo.branches.local[branchName].upstream == repo.branches.remote[newUpstream]
+        assert not isCurrentBranch or isUpstreamBold(newUpstream)
 
 
 @pytest.mark.parametrize("method", ["sidebarmenu", "sidebarkey"])

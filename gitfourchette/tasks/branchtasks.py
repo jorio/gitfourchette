@@ -384,12 +384,6 @@ class NewBranchFromRef(RepoTask):
 
 class EditUpstreamBranch(RepoTask):
     def flow(self, localBranchName: str, remoteBranchName: str):
-        # Bail if no-op
-        currentUpstream = self.repo.branches.local[localBranchName].upstream
-        currentUpstreamName = "" if not currentUpstream else currentUpstream.branch_name
-        if remoteBranchName == currentUpstreamName:
-            raise AbortTask()
-
         self.epilog.effects |= TaskEffects.Upstreams
         if not remoteBranchName:
             yield from self.flowCallGit("branch", "--unset-upstream", localBranchName)
