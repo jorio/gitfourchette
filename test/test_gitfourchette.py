@@ -1157,3 +1157,29 @@ def testOwnAskpassOverridesInheritedGitAskpass(mainWindow, monkeypatch):
     assert env.value("SSH_ASKPASS")
     assert env.value("GIT_ASKPASS") == env.value("SSH_ASKPASS")
 
+
+def testSyncSystemConfigSearchPathWithGit(tempDir, monkeypatch):
+    """
+    pygit2 must read the system config file that Git reads: in a stock Git
+    for Windows install, that's where core.autocrlf is.
+    """
+    systemConfigDir = f"{tempDir.name}/Program Files/Git/etc"
+    writeFile(f"{systemConfigDir}/gitconfig", "[core]\n\tautocrlf = true\n")
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", f"{systemConfigDir}/gitconfig")
+    monkeypatch.setenv("GIT_EDITOR", "false")  # We must not need an editor to ask Git
+
+    level = pygit2.enums.ConfigLevel.SYSTEM
+    originalSearchPath = pygit2.settings.search_path[level]
+    try:
+        GFApplication.syncPygit2SystemLevelConfigSearchPath()
+
+        # Each prefs change syncs again, now that the path is already there
+        for _prefsChange in range(2):
+            GFApplication.syncPygit2SystemLevelConfigSearchPath()
+
+        searchPath = pygit2.settings.search_path[level].split(os.pathsep)
+    finally:
+        pygit2.settings.search_path[level] = originalSearchPath
+
+    assert searchPath.count(Path(systemConfigDir).as_posix()) == 1
+    assert searchPath[0] == Path(systemConfigDir).as_posix()
