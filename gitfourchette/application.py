@@ -869,9 +869,10 @@ class GFApplication(QApplication):
         from gitfourchette.gitdriver import GitDriver
         import pygit2
 
-        # Ask Git which file its system-level values come from. If that file
-        # is missing or empty, pygit2 has nothing to miss.
-        output = GitDriver.runSync("config", "list", "--system", "--show-origin", "--null")
+        # Ask Git which file its system-level values come from.
+        # git config may return non-0 if the file doesn't exist, which we can
+        # ignore: a missing or empty file gives pygit2 nothing to miss.
+        output = GitDriver.runSync("config", "list", "--system", "--show-origin", "--null", strict=False)
         origin = output.split("\0", 1)[0]
 
         if not origin.startswith("file:"):

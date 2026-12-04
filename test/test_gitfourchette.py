@@ -1183,3 +1183,21 @@ def testSyncSystemConfigSearchPathWithGit(tempDir, monkeypatch):
 
     assert searchPath.count(Path(systemConfigDir).as_posix()) == 1
     assert searchPath[0] == Path(systemConfigDir).as_posix()
+
+
+def testSyncSystemConfigSearchPathWithoutSystemConfigFile(tempDir, monkeypatch):
+    """
+    If Git's system config file doesn't exist, git config fails and pygit2's
+    search path stays as it is.
+    """
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", f"{tempDir.name}/missing/gitconfig")
+
+    level = pygit2.enums.ConfigLevel.SYSTEM
+    originalSearchPath = pygit2.settings.search_path[level]
+    try:
+        GFApplication.syncPygit2SystemLevelConfigSearchPath()
+        searchPath = pygit2.settings.search_path[level]
+    finally:
+        pygit2.settings.search_path[level] = originalSearchPath
+
+    assert searchPath == originalSearchPath
