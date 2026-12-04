@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Copyright (C) 2025 Iliyas Jorio.
+# Copyright (C) 2026 Iliyas Jorio.
 # This file is part of GitFourchette, distributed under the GNU GPL v3.
 # For full terms, see the included LICENSE file.
 # -----------------------------------------------------------------------------
@@ -19,7 +19,12 @@ class ResetHeadDialog(QDialog):
 
     def setActiveMode(self, mode: ResetMode):
         self.activeMode = mode
+
+        # Always tick 'keep' when changing modes so the user understands that
+        # SOFT/MIXED keep UCs; for HARD, that defaults to the safest option.
+        self.ui.keepCheckBox.setChecked(True)
         self.ui.keepCheckBox.setEnabled(mode == ResetMode.HARD)
+
         self.ui.recurseCheckBox.setEnabled(self.hasSubmodules and mode == ResetMode.HARD)
         self.updateOkButton()
 
