@@ -54,6 +54,12 @@ class ResetHeadDialog(QDialog):
         self.ui = Ui_ResetHeadDialog()
         self.ui.setupUi(self)
 
+        self.ui.keepHintButton.setToolTip(paragraphs(
+            _("{s} and {m} always preserve your local changes."),
+            _("With {h}, tick this to keep your local changes. "
+              "The reset will be aborted if it would overwrite them."),
+        ).format(s=btag("Soft"), m=btag("Mixed"), h=btag("Hard")))
+
         self.hasSubmodules = hasSubmodules
         self.ui.recurseCheckBox.setVisible(hasSubmodules)
         self.ui.recurseCheckBox.setEnabled(hasSubmodules)
