@@ -20,7 +20,7 @@
    <property name="verticalSpacing">
     <number>20</number>
    </property>
-   <item row="0" column="0" alignment="Qt::AlignTop">
+   <item row="0" column="0" alignment="Qt::AlignmentFlag::AlignTop">
     <widget class="QRadioButton" name="softButton">
      <property name="autoFillBackground">
       <bool>false</bool>
@@ -43,27 +43,17 @@
 &lt;br&gt;&lt;b&gt;Stage&lt;/b&gt; any differences between your files and {commit}.</string>
      </property>
      <property name="alignment">
-      <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignTop</set>
+      <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
      </property>
      <property name="wordWrap">
       <bool>true</bool>
      </property>
     </widget>
    </item>
-   <item row="5" column="0" colspan="2">
-    <widget class="QDialogButtonBox" name="buttonBox">
-     <property name="orientation">
-      <enum>Qt::Horizontal</enum>
-     </property>
-     <property name="standardButtons">
-      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
-     </property>
-    </widget>
-   </item>
-   <item row="2" column="0" alignment="Qt::AlignTop">
-    <widget class="QRadioButton" name="hardButton">
+   <item row="1" column="0" alignment="Qt::AlignmentFlag::AlignTop">
+    <widget class="QRadioButton" name="mixedButton">
      <property name="text">
-      <string notr="true">&amp;Hard</string>
+      <string notr="true">&amp;Mixed</string>
      </property>
     </widget>
    </item>
@@ -74,10 +64,17 @@
 &lt;br&gt;&lt;b&gt;Unstage&lt;/b&gt; any differences between your files and {commit}.</string>
      </property>
      <property name="alignment">
-      <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignTop</set>
+      <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
      </property>
      <property name="wordWrap">
       <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="0" alignment="Qt::AlignmentFlag::AlignTop">
+    <widget class="QRadioButton" name="hardButton">
+     <property name="text">
+      <string notr="true">&amp;Hard</string>
      </property>
     </widget>
    </item>
@@ -88,29 +85,46 @@
 &lt;br&gt;&lt;b&gt;Wipe&lt;/b&gt; uncommitted changes, unless you keep them below.</string>
      </property>
      <property name="alignment">
-      <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignTop</set>
+      <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
      </property>
      <property name="wordWrap">
       <bool>true</bool>
      </property>
     </widget>
    </item>
-   <item row="1" column="0" alignment="Qt::AlignTop">
-    <widget class="QRadioButton" name="mixedButton">
-     <property name="text">
-      <string notr="true">&amp;Mixed</string>
-     </property>
-    </widget>
-   </item>
    <item row="3" column="0" colspan="2">
-    <widget class="QCheckBox" name="keepCheckBox">
-     <property name="text">
-      <string>&amp;Keep uncommitted changes</string>
-     </property>
-     <property name="checked">
-      <bool>true</bool>
-     </property>
-    </widget>
+    <layout class="QHBoxLayout" name="keepLayout">
+     <item>
+      <widget class="QCheckBox" name="keepCheckBox">
+       <property name="text">
+        <string>&amp;Keep uncommitted changes</string>
+       </property>
+       <property name="checked">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QHintButton" name="keepHintButton">
+       <property name="focusPolicy">
+        <enum>Qt::FocusPolicy::NoFocus</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="horizontalSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
    </item>
    <item row="4" column="0" colspan="2">
     <widget class="QCheckBox" name="recurseCheckBox">
@@ -122,8 +136,25 @@
      </property>
     </widget>
    </item>
+   <item row="5" column="0" colspan="2">
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="orientation">
+      <enum>Qt::Orientation::Horizontal</enum>
+     </property>
+     <property name="standardButtons">
+      <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Ok</set>
+     </property>
+    </widget>
+   </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>QHintButton</class>
+   <extends>QToolButton</extends>
+   <header>gitfourchette.toolbox.qhintbutton</header>
+  </customwidget>
+ </customwidgets>
  <tabstops>
   <tabstop>softButton</tabstop>
   <tabstop>mixedButton</tabstop>
