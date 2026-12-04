@@ -396,15 +396,17 @@ class NewIgnorePattern(RepoTask):
 
         excludePath = Path(self.repo.in_workdir(relativeExcludePath))
 
-        # Read existing exclude text
-        excludeText = ""
+        # Read existing exclude text as binary so we don't need to worry about
+        # encoding issues in comments (Git still expects UTF-8 for the patterns)
+        excludeData = b""
         if excludePath.exists():
-            excludeText = excludePath.read_text("utf-8")
-            if not excludeText.endswith("\n"):
-                excludeText += "\n"
+            excludeData = excludePath.read_bytes()
+            excludeData.splitlines()
+            if not excludeData.endswith(b"\n"):
+                excludeData += b"\n"
 
-        excludeText += pattern + "\n"
-        excludePath.write_text(excludeText, "utf-8")
+        excludeData += pattern.encode("utf-8") + b"\n"
+        excludePath.write_bytes(excludeData)
 
         self.epilog.status = _("Added to {file}: {pattern}", pattern=pattern, file=relativeExcludePath)
 

@@ -380,14 +380,17 @@ def touchFile(path):
     os.utime(path, (0, 0))
 
 
-def writeFile(path: str, text: str):
+def writeFile(path: str, data: str | bytes):
     pathObj = Path(path)
 
     # Prevent accidental littering of current working directory
     assert pathObj.is_absolute(), "pass me an absolute path"
 
     pathObj.parent.mkdir(parents=True, exist_ok=True)
-    pathObj.write_text(text, "utf-8")
+    if isinstance(data, str):
+        pathObj.write_text(data, "utf-8")
+    else:
+        pathObj.write_bytes(data)
 
 
 def readFile(

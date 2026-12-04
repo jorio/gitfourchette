@@ -864,6 +864,7 @@ def testIgnorePattern(tempDir, mainWindow, saveTo):
 
     rw = mainWindow.openRepo(wd)
     rw.jump(NavLocator.inUnstaged(relPath), check=True)
+    assert not Path(wd, ".gitignore").exists()
     assert ".gitignore" not in qlvGetRowData(rw.dirtyFiles)
     assert relPath in qlvGetRowData(rw.dirtyFiles)
 
@@ -887,6 +888,28 @@ def testIgnorePattern(tempDir, mainWindow, saveTo):
         assert NavLocator.inUnstaged(".gitignore").isSimilarEnoughTo(rw.navLocator)
     else:
         assert ".gitignore" not in qlvGetRowData(rw.dirtyFiles)
+
+
+def testIgnorePatternBadEncodingInExistingGitignore(tempDir, mainWindow):
+    # Comment would cause error if decoded as UTF-8
+    # While we're here, CRLF + no linebreak at end
+    trickyData = "zzz*\r\n#Galápagos™".encode("cp1252")
+
+    wd = unpackRepo(tempDir)
+    writeFile(f"{wd}/.gitignore", trickyData)
+    writeFile(f"{wd}/.AAA_First", "hi")
+    writeFile(f"{wd}/zzz_Last", "hi")
+    writeFile(f"{wd}/ignórame", "hi")
+
+    rw = mainWindow.openRepo(wd)
+    assert set(qlvGetRowData(rw.dirtyFiles)) == {".AAA_First", ".gitignore", "ignórame"}
+
+    rw.jump(NavLocator.inUnstaged("ignórame"), check=True)
+    triggerContextMenuAction(rw.dirtyFiles.viewport(), "ignore")
+    findQDialog(rw, "ignore", t=IgnorePatternDialog).accept()
+
+    # Our new pattern must be applied and the existing pattern should still work
+    assert set(qlvGetRowData(rw.dirtyFiles)) == {".AAA_First", ".gitignore"}
 
 
 @pytest.mark.parametrize(["userPattern", "isValid"], [
