@@ -9,7 +9,6 @@ from __future__ import annotations
 import gc
 import logging
 import os
-import shlex
 import sys
 import warnings
 from pathlib import Path
@@ -557,7 +556,7 @@ class GFApplication(QApplication):
 
         if WINDOWS and not APP_TESTMODE:
             with NonCriticalOperation("Git system-level config search path"):
-                self.syncPygit2SystemLevelConfigSearchPath(qTempDir())
+                self.syncPygit2SystemLevelConfigSearchPath()
 
     def applyLanguagePref(self):
         from gitfourchette import settings
@@ -854,7 +853,7 @@ class GFApplication(QApplication):
         dialog.show()
 
     @staticmethod
-    def syncPygit2SystemLevelConfigSearchPath(tempDir: str):  # pragma: no cover
+    def syncPygit2SystemLevelConfigSearchPath():
         """
         Sync pygit2's system-level config search path to Git's.
 
@@ -870,22 +869,17 @@ class GFApplication(QApplication):
         from gitfourchette.gitdriver import GitDriver
         import pygit2
 
-        scratch = Path(tempDir, "configpath.txt")
-        scratch.touch()
-        script = f'#!/usr/bin/env bash\necho "$*" > {shlex.quote(scratch.as_posix())}\n'
+        # Ask Git which file its system-level values come from.
+        # git config may return non-0 if the file doesn't exist, which we can
+        # ignore: a missing or empty file gives pygit2 nothing to miss.
+        output = GitDriver.runSync("config", "list", "--system", "--show-origin", "--null", strict=False)
+        origin = output.split("\0", 1)[0]
 
-        kicker = Path(tempDir, "configpath.sh")
-        kicker.write_text(script, "utf-8")
-        kicker.chmod(0o500)
-
-        GitDriver.runSync("-c", f"core.editor={kicker.as_posix()}", "config", "--system", "--edit", directory=tempDir)
-        configPath = scratch.read_text("utf-8").rstrip()
-
-        if not configPath:
-            logger.debug("System config path came out empty")
+        if not origin.startswith("file:"):
+            logger.debug("Git didn't name a system config file")
             return
 
-        configPath = str(Path(configPath).parent.as_posix())
+        configPath = Path(origin.removeprefix("file:")).parent.as_posix()
 
         level = pygit2.enums.ConfigLevel.SYSTEM
         paths = pygit2.settings.search_path[level].split(os.pathsep)
@@ -898,10 +892,6 @@ class GFApplication(QApplication):
         paths.insert(0, configPath)
         pygit2.settings.search_path[level] = os.pathsep.join(paths)
         logger.debug("Patched system config search path: " + pygit2.settings.search_path[level])
-
-        kicker.chmod(0o777)
-        kicker.unlink()
-        scratch.unlink()
 
     def remainingProcesses(self) -> list[QProcess]:
         processes = self.findChildren(QProcess)
