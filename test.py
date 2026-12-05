@@ -11,6 +11,7 @@ import os
 import shlex
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -63,6 +64,16 @@ def run():
 
     if args.with_fuse:
         os.environ["TESTFUSE"] = "1"
+
+    # Gather all fixture dirs under a single "gftest" directory so we don't
+    # litter the user's temp dir too much in case of failure
+    if "TMPDIR" not in os.environ or WINDOWS:
+        tempDirPath = Path(tempfile.gettempdir(), "gftest")
+        tempDirPath.mkdir(parents=True, exist_ok=True)
+        os.environ["TMPDIR"] = str(tempDirPath)  # honored by tempfile.gettempdir() on all OSes
+
+        if WINDOWS:  # QTemporaryDir doesn't look at TMPDIR on Windows
+            os.environ["TMP"] = str(tempDirPath)
 
     if WINDOWS:
         if not args.bash:  # Detect bash.exe

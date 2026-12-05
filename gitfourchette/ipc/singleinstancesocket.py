@@ -52,12 +52,7 @@ class SingleInstanceSocket(GFIpcServer):
 
         # Keep it short! Full path cannot exceed 104-1 chars on macOS
         fileName = "instance.sock"
-
-        if APP_TESTMODE:
-            configPath = qTempDir()
-        else:
-            configPath = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
-
+        configPath = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
         path = Path(configPath, fileName)
         return str(path)
 
