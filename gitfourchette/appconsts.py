@@ -64,8 +64,8 @@ if APP_TESTMODE:
     # Isolate system name per parallel worker (for any systemwide resources that
     # we'll create, like single-instance sockets on Windows)
     _xdistWorker = _os.environ.get("PYTEST_XDIST_WORKER", "")
-    APP_SYSTEM_NAME += "test" + _xdistWorker
-    APP_DISPLAY_NAME += "Test" + _xdistWorker
+    APP_SYSTEM_NAME = "gftest" + _xdistWorker
+    APP_DISPLAY_NAME = "GFTest" + _xdistWorker
 
 
 logger = _logging.getLogger(APP_SYSTEM_NAME)

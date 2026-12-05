@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import sys
 import tempfile
 from collections.abc import Iterator
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pygit2
@@ -140,23 +142,53 @@ def setUpLogging():
 
 @pytest.fixture(scope="session")
 def qapp_args():
-    mainPyPath = os.path.join(os.path.dirname(__file__), "..", "gitfourchette", "__main__.py")
-    mainPyPath = os.path.normpath(mainPyPath)
-    return [mainPyPath]
+    mainPyPath = Path(__file__).parent.parent / "gitfourchette/__main__.py"
+    return [mainPyPath.as_posix()]
 
 
 @pytest.fixture(scope="session")
-def qapp_cls():
+def qapp_cls(mockStandardPaths):
     yield GFApplication
 
 
-@pytest.fixture
-def tempDir() -> Iterator[tempfile.TemporaryDirectory]:
-    # When running as a Flatpak, we want to override the temp dir's location
-    # to make it easier to send repository paths out of the sandbox.
-    location = os.environ.get("GITFOURCHETTE_TEMPDIR", None)
+@pytest.fixture(scope="session")
+def mockStandardPaths():
+    from gitfourchette.qt import QStandardPaths, qTempDir, QT5
 
-    td = tempfile.TemporaryDirectory(prefix="gitfixture-", dir=location)
+    # QStandardPaths.writableLocation: inside application instance's temp path (per-worker)
+    # Keep it short for socket paths on macOS
+    def QStandardPaths_writableLocation(type: QStandardPaths.StandardLocation):
+        return str(Path(qTempDir(), "qsp", str(type if QT5 else type.value)))
+
+    # Mask other QStandardPaths functions
+    def notImplemented(*args, **kwargs):
+        raise NotImplementedError("QStandardPaths monkeypatch not implemented")
+
+    with pytest.MonkeyPatch.context() as mp:
+        # Extra safety precaution (overkill)
+        QStandardPaths.setTestModeEnabled(True)
+
+        mp.setattr(QStandardPaths, "writableLocation", QStandardPaths_writableLocation)
+
+        for f in "displayName", "findExecutable", "locate", "locateAll", "standardLocations":
+            mp.setattr(QStandardPaths, f, notImplemented)
+
+        yield
+
+
+@pytest.fixture
+def tempDir(request: pytest.FixtureRequest) -> Iterator[tempfile.TemporaryDirectory]:
+    # Prepare prefix (short test name)
+    overhead = len(Path(tempfile.gettempdir(), ".XXXXXXXX").as_posix())
+    maxLength = 72 - overhead  # leave some slack for tempGpgHome
+    if maxLength > 0:
+        prefix = re.sub(r"[^A-Za-z0-9._-]+", "_", request.node.originalname).strip("._-")
+        prefix = "t" + prefix.removeprefix("test")
+        prefix = prefix[:maxLength] + "-"
+    else:
+        prefix = ""
+
+    td = tempfile.TemporaryDirectory(prefix=prefix)
     yield td
     td.cleanup()
 
@@ -172,18 +204,13 @@ def mainWindow(request, qtbot: QtBot, caplog: pytest.LogCaptureFixture) -> Itera
 
     failCount = request.session.testsfailed
 
-    # Prevent unit tests from reading actual user settings.
-    # (The prefs and the trash should use a temp folder with APP_TESTMODE,
-    # so this is just an extra safety precaution.)
-    qt.QStandardPaths.setTestModeEnabled(True)
-
     # Prepare app instance
     app = GFApplication.instance()
     app.beginSession(bootUi=False)
 
     # Prepare test git config
-    maskedGitConfigPath = os.path.join(app.tempDir.path(), "MaskedGitConfig")
-    setUpTestGitConfig(maskedGitConfigPath)
+    maskedGitConfigPath = Path(app.tempDir.path(), "MaskedGitConfig")
+    setUpTestGitConfig(str(maskedGitConfigPath))
 
     # Make sure no modifier keys were leaked from a previous test
     assert app.keyboardModifiers() == qt.Qt.KeyboardModifier.NoModifier

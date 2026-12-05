@@ -187,11 +187,7 @@ class GFApplication(QApplication):
     # -------------------------------------------------------------------------
 
     def createTempDir(self):
-        # GITFOURCHETTE_TEMPDIR is set for the Flatpak testing environment
-        path: str | Path = os.environ.get("GITFOURCHETTE_TEMPDIR", "")
-        if path:
-            pass
-        elif FLATPAK:  # pragma: no cover
+        if FLATPAK and not APP_TESTMODE:  # pragma: no cover
             # Flatpak guarantees that "/run/user/1000/app/org.gitfourchette.gitfourchette" sits on a tmpfs,
             # and "/tmp" actually resolves to "/run/user/1000/app/org.gitfourchette.gitfourchette/tmp".
             # Use the real path instead of "/tmp" (QDir.tempPath() default value)
@@ -199,9 +195,9 @@ class GFApplication(QApplication):
             path = Path(XDG_RUNTIME_DIR, "app", FLATPAK_ID)
             assert path.exists(), f"Expected to find Flatpak temp dir at: {path}"
         else:
-            path = QDir.tempPath()
+            path = Path(QDir.tempPath())
 
-        path = Path(path, self.applicationName())
+        path /= self.applicationName()
         tempDirTemplate = str(path)
         self.tempDir = QTemporaryDir(tempDirTemplate)
         self.tempDir.setAutoRemove(True)

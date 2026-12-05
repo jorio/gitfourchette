@@ -27,8 +27,6 @@ class PrefsFile:
         return self._fileVersion
 
     def getParentDir(self) -> str:
-        if APP_TESTMODE:
-            return os.path.join(qTempDir(), "testmode-config")
         return QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
 
     def _getFullPath(self, forWriting: bool) -> str:
