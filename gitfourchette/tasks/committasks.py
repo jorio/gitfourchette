@@ -45,13 +45,92 @@ def commitsLeftBehind(task: RepoTask, target: str) -> RepoTask.Flow[int]:
     """
     How many commits moving a detached HEAD to `target` would leave that no ref
     reaches, which `git checkout` warns about ("you are leaving N commits behind").
+    Unlike git checkout, we don't count a stash as a ref (see commitsOnlyOn).
     """
     if not task.repo.head_is_detached:
         return 0
+
     # Like git checkout: this worktree's refs, not HEAD or other worktrees' HEADs
+    keepers = [target, "--single-worktree", "--exclude=HEAD", "--exclude=refs/stash", "--all"]
+    lostIds = yield from listCommits(task, "HEAD", "--not", *keepers)
+
+    head = task.repo.head_commit
+    if str(head.id) not in lostIds:
+        return 0
+
+    # rev-list may be wrong about HEAD (see listCommits)
+    isReached = yield from isReachedBy(task, head, keepers)
+    if isReached:
+        return 0
+
+    return len(lostIds)
+
+
+def commitsOnlyOn(task: RepoTask, refNames: list[str]) -> RepoTask.Flow[int]:
+    """
+    How many commits only these refs reach. Deleting the refs would leave those
+    commits unreachable from any other ref or worktree HEAD.
+
+    Stashes don't count: they're temporary, and only the latest one is a ref,
+    so older stashes wouldn't keep anything reachable anyway.
+    """
+    # Ref names can't contain glob characters, so each --exclude matches one ref
+    keepers = [f"--exclude={refName}" for refName in refNames] + ["--exclude=refs/stash", "--all"]
+    lostIds = yield from listCommits(task, *refNames, "--not", *keepers)
+
+    for refName in refNames:
+        tip = task.repo.references[refName].peel(Commit)
+        if str(tip.id) not in lostIds:
+            continue
+
+        # rev-list may be wrong about this tip (see listCommits)
+        isReached = yield from isReachedBy(task, tip, keepers)
+        if not isReached:
+            return len(lostIds)
+
+    return 0
+
+
+def listCommits(task: RepoTask, *revisions: str) -> RepoTask.Flow[set[str]]:
+    """
+    The IDs of the commits that `git rev-list` lists for these revisions.
+
+    rev-list never leaves out a commit that it should list, but it may list
+    too many. It walks commits from newest to oldest by commit date, and stops
+    a few steps after it runs out of commits to list. If a commit is older
+    than its parent, for example after `git rebase --committer-date-is-author-date`,
+    rev-list may stop before it reaches an excluded ref, and then list commits
+    that this ref reaches. Before warning about a listed commit, check it with
+    isReachedBy.
+    """
+    # With a commit-graph, --topo-order walks by generation number instead of
+    # commit date, so the list is right.
+    # shortcut: without a commit-graph, the list can still be too long when
+    # commits are really lost; fine as long as we don't warn when none are.
+    # The final `--` keeps rev-list from interpreting ref names as worktree paths.
+    driver = yield from task.flowCallGit("rev-list", "--topo-order", *revisions, "--")
+    return set(driver.stdoutScrollback().split())
+
+
+def isReachedBy(task: RepoTask, commit: Commit, revisions: list[str]) -> RepoTask.Flow[bool]:
+    """
+    Whether these revisions reach a commit, whatever the commit dates.
+
+    Ask rev-list for the commits that the revisions reach, minus those that
+    the commit's parents reach. The commit is in that list if and only if the
+    revisions reach it: the parents never reach a commit on the way from a
+    revision down to it, so rev-list can't stop walking before it gets there.
+    """
+    commitId = str(commit.id)
+
+    # Without --ancestry-path, the list may hold most of the history, e.g. if
+    # the commit is on a separate history like gh-pages. It only keeps commits
+    # that descend from the commit's parents, so it needs a parent.
     driver = yield from task.flowCallGit(
-        "rev-list", "--count", "HEAD", f"^{target}", "--single-worktree", "--exclude=HEAD", "--not", "--all", "--")
-    return int(driver.stdoutScrollback())
+        "rev-list", *argsIf(bool(commit.parent_ids), "--ancestry-path"),
+        *revisions, "--not", f"{commitId}^@", "--")
+
+    return commitId in driver.stdoutScrollback().split()
 
 
 def loadDraftFromMergeMsg(task: RepoTask, conflicts: bool) -> RepoTask.Flow[None]:

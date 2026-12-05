@@ -382,8 +382,176 @@ def testDeleteBranch(tempDir, mainWindow, method):
     else:
         raise NotImplementedError(f"unknown method {method}")
 
-    acceptQMessageBox(rw, "really delete.+branch")
+    qmb = findQMessageBox(rw, "really delete.+branch")
+    assert "reachable" not in qmb.text()  # 6e14752 is also on master
+    qmb.accept()
     assert "somebranch" not in repo.branches.local
+
+
+@pytest.mark.parametrize("keptBy", ["", "tag", "worktree", "stash"])
+def testDeleteBranchSaysHowManyCommitsBecomeUnreachable(tempDir, mainWindow, keptBy):
+    wd = unpackRepo(tempDir)
+    shell("""
+        git branch topic master
+        git switch -q topic
+        git commit -q --allow-empty -m one
+        git commit -q --allow-empty -m two
+        git switch -q master
+    """, wd)
+    if keptBy == "tag":
+        shell("git tag keep topic~1", wd)  # keeps "one" reachable
+    elif keptBy == "worktree":
+        shell(f"git worktree add -q --detach {tempDir.name}/otherworktree topic", wd)  # keeps both
+    elif keptBy == "stash":
+        shell("git switch -q topic\necho change >> a/a1.txt\ngit stash -q\ngit switch -q master", wd)  # stashes are temporary: keeps neither
+
+    rw = mainWindow.openRepo(wd)
+    triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/topic")), "delete")
+
+    qmb = findQMessageBox(rw, "really delete.+branch")
+    if keptBy == "worktree":
+        assert "reachable" not in qmb.text()
+    elif keptBy == "tag":
+        assert re.search(r"\b1 commit\b.+isn’t reachable", stripHtml(qmb.text()))
+    else:
+        assert re.search(r"\b2 commits\b.+aren’t reachable", stripHtml(qmb.text()))
+    qmb.accept()
+    assert "topic" not in rw.repo.branches.local
+
+
+def testDeleteBranchFolderSaysHowManyCommitsBecomeUnreachable(tempDir, mainWindow):
+    wd = unpackRepo(tempDir)
+    shell("""
+        git branch folder/a master
+        git switch -q folder/a
+        git commit -q --allow-empty -m a
+        git branch folder/b
+        git commit -q --allow-empty -m a2
+        git switch -q master
+    """, wd)
+
+    rw = mainWindow.openRepo(wd)
+    node = rw.sidebar.findNode(lambda n: n.data == "refs/heads/folder")
+    triggerMenuAction(rw.sidebar.makeNodeMenu(node), "delete folder")
+
+    # "a" is on both branches: count it once
+    acceptQMessageBox(rw, r"really delete.+branch folder.+2 commits\b.+reachable")
+    assert "folder/a" not in rw.repo.branches.local
+
+
+def makeSkewedHistory(tempDir) -> str:
+    """
+    Make a repo where "feature" ends with 2 commits that are older than
+    feature~2 by commit date, as after `git rebase --committer-date-is-author-date`.
+    Here, with a branch "topic" at feature~2, `git rev-list --count topic
+    --not feature other` stops too early and gives 5 instead of 0.
+    """
+    wd = f"{tempDir.name}/skewed"
+    os.makedirs(wd)
+    shell("""
+        git init -q -b feature
+        commit() {
+            export GIT_AUTHOR_DATE="2026-11-$1T12:00:00Z" GIT_COMMITTER_DATE="2026-11-$1T12:00:00Z"
+            git commit -q --allow-empty -m "$1"
+        }
+        for day in $(seq -w 1 30); do commit $day; done
+        git switch -q -c other feature~5
+        commit 30
+        git switch -q feature
+        commit 13
+        commit 13
+    """, wd)
+    return wd
+
+
+@pytest.mark.parametrize("keptBy", ["branch", "worktree"])
+def testDeleteBranchIgnoresSkewedCommitDates(tempDir, mainWindow, keptBy):
+    wd = makeSkewedHistory(tempDir)
+    shell("""
+        git branch topic feature~2
+        git switch -q other
+    """, wd)  # Only feature reaches topic
+    if keptBy == "worktree":
+        # Only another worktree's HEAD reaches topic
+        shell(f"""
+            git worktree add -q --detach {tempDir.name}/otherworktree feature
+            git branch -q -D feature
+        """, wd)
+
+    rw = mainWindow.openRepo(wd)
+    triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/topic")), "delete")
+
+    qmb = findQMessageBox(rw, "really delete.+branch")
+    assert "reachable" not in qmb.text()
+    qmb.accept()
+    assert "topic" not in rw.repo.branches.local
+
+
+@pytest.mark.parametrize("commitGraph", [False, True])
+def testDeleteBranchCountsLostCommitsDespiteSkewedCommitDates(tempDir, mainWindow, commitGraph):
+    wd = makeSkewedHistory(tempDir)
+    shell("""
+        git switch -q -c topic feature~2
+        export GIT_AUTHOR_DATE="2026-11-30T12:00:00Z" GIT_COMMITTER_DATE="2026-11-30T12:00:00Z"
+        git commit -q --allow-empty -m lost
+        git switch -q feature
+    """, wd)
+    if commitGraph:
+        shell("git commit-graph write --reachable", wd)
+
+    rw = mainWindow.openRepo(wd)
+    triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/topic")), "delete")
+
+    qmb = findQMessageBox(rw, "really delete.+branch")
+    if commitGraph:
+        assert re.search(r"\b1 commit\b.+isn’t reachable", stripHtml(qmb.text()))
+    else:
+        assert "reachable" in qmb.text()  # Without a commit-graph, the count may be too high
+    qmb.accept()
+    assert "topic" not in rw.repo.branches.local
+
+
+@pytest.mark.parametrize("bIsLost", [False, True])
+def testDeleteBranchFolderIgnoresSkewedCommitDates(tempDir, mainWindow, bIsLost):
+    wd = makeSkewedHistory(tempDir)
+    shell("""
+        git branch folder/a feature~2
+        git branch folder/b feature~3
+        git switch -q other
+    """, wd)  # Only feature reaches a and b
+    if bIsLost:
+        shell("""
+            git switch -q folder/b
+            export GIT_AUTHOR_DATE="2026-11-30T13:00:00Z" GIT_COMMITTER_DATE="2026-11-30T13:00:00Z"
+            git commit -q --allow-empty -m lost
+            git switch -q other
+        """, wd)
+
+    rw = mainWindow.openRepo(wd)
+    node = rw.sidebar.findNode(lambda n: n.data == "refs/heads/folder")
+    triggerMenuAction(rw.sidebar.makeNodeMenu(node), "delete folder")
+
+    qmb = findQMessageBox(rw, "really delete.+branch folder")
+    assert bIsLost == ("reachable" in qmb.text())
+    qmb.accept()
+    assert "folder/a" not in rw.repo.branches.local
+
+
+def testDeleteOrphanBranchSaysItsRootCommitBecomesUnreachable(tempDir, mainWindow):
+    wd = unpackRepo(tempDir)
+    shell("""
+        git switch -q --orphan orphan
+        git commit -q --allow-empty -m root
+        git switch -q master
+    """, wd)
+
+    rw = mainWindow.openRepo(wd)
+    triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/orphan")), "delete")
+
+    qmb = findQMessageBox(rw, "really delete.+branch")
+    assert re.search(r"\b1 commit\b.+isn’t reachable", stripHtml(qmb.text()))
+    qmb.accept()
+    assert "orphan" not in rw.repo.branches.local
 
 
 @pytest.mark.parametrize("method", ["sidebarmenu", "sidebarkey"])
@@ -1405,19 +1573,16 @@ def testMightLoseDetachedHead(tempDir, mainWindow, method):
     assert looseOid not in rw.repoModel.graph.commitRows
 
 
-@pytest.mark.parametrize("keptBy", ["branchBeyondLoadedCommits", "stash", "customRef"])
+@pytest.mark.parametrize("keptBy", ["branchBeyondLoadedCommits", "customRef"])
 def testNoLostCommitWarningWhenARefKeepsDetachedHead(tempDir, mainWindow, keptBy):
     wd = unpackRepo(tempDir)
     if keptBy == "branchBeyondLoadedCommits":
         GFApplication.applyPrefs(maxCommits=5)
         shell("git switch --detach $(git rev-list master | tail -1)", wd)  # Oldest commit
     else:
+        assert keptBy == "customRef"
         shell("git switch --detach master\ngit commit --allow-empty -m 'kept'", wd)
-        if keptBy == "stash":
-            shell("echo change >> a/a1.txt\ngit stash", wd)  # The stash's parent is HEAD
-        else:
-            assert keptBy == "customRef"
-            shell("git update-ref refs/custom/keep HEAD", wd)
+        shell("git update-ref refs/custom/keep HEAD", wd)
 
     rw = mainWindow.openRepo(wd)
     if keptBy == "branchBeyondLoadedCommits":
@@ -1426,6 +1591,36 @@ def testNoLostCommitWarningWhenARefKeepsDetachedHead(tempDir, mainWindow, keptBy
     node = rw.sidebar.findNodeByRef("refs/heads/master")
     triggerMenuAction(rw.sidebar.makeNodeMenu(node), "switch to")
     acceptQMessageBox(rw, "switch to")  # No "lose track" warning follows
+    assert rw.repo.head_branch_shorthand == "master"
+
+
+@pytest.mark.parametrize("stashIndex", [0, 1])
+def testLostCommitWarningIgnoresStashes(tempDir, mainWindow, stashIndex):
+    """
+    Stashes are temporary, so they don't keep a detached HEAD. Without this,
+    only the latest stash would keep it, since older ones aren't refs.
+    """
+    wd = unpackRepo(tempDir)
+    shell("""
+        git switch --detach master
+        git commit --allow-empty -m 'lost commit'
+        echo change >> a/a1.txt
+        git stash
+    """, wd)  # The stash's parent is HEAD
+    if stashIndex == 1:
+        # Push that stash down to stash@{1}, then go back to the lost commit
+        shell("""
+            git switch --detach master
+            echo change >> a/a2.txt
+            git stash
+            git switch --detach stash@{1}^
+        """, wd)
+
+    rw = mainWindow.openRepo(wd)
+    node = rw.sidebar.findNodeByRef("refs/heads/master")
+    triggerMenuAction(rw.sidebar.makeNodeMenu(node), "switch to")
+    acceptQMessageBox(rw, "switch to")
+    acceptQMessageBox(rw, "lose track of the detached HEAD")
     assert rw.repo.head_branch_shorthand == "master"
 
 
@@ -1443,6 +1638,43 @@ def testLostCommitWarningIgnoresOtherWorktreesHead(tempDir, mainWindow):
     acceptQMessageBox(rw, "switch to")
     acceptQMessageBox(rw, "lose track of the detached HEAD")
     assert rw.repo.head_branch_shorthand == "master"
+
+
+@pytest.mark.parametrize("keptBy", ["target", "otherbranch", "olderstash"])
+def testLostCommitWarningIgnoresSkewedCommitDates(tempDir, mainWindow, keptBy):
+    wd = makeSkewedHistory(tempDir)
+
+    if keptBy == "olderstash":
+        # Only an older stash (stash@{1}) still reaches feature's tip
+        shell("""
+            git switch -q --detach feature
+            echo change > a.txt
+            git stash -q -u
+            git switch -q other
+            echo change > b.txt
+            git stash -q -u
+            git switch -q --detach feature~2
+            git branch -q -D feature
+        """, wd)
+    else:
+        shell("git switch -q --detach feature~2", wd)  # Only feature reaches HEAD
+
+    rw = mainWindow.openRepo(wd)
+
+    if keptBy == "olderstash":
+        tip = rw.repo.revparse_single("stash@{1}^").id
+        rw.jump(NavLocator.inCommit(tip))
+        triggerContextMenuAction(rw.graphView.viewport(), "check out")
+        dlg: CheckoutCommitDialog = findQDialog(rw, "check out")
+        dlg.ui.detachHeadRadioButton.setChecked(True)
+        dlg.accept()  # No "lose track" warning follows
+        assert rw.repo.head_commit_id == tip
+    else:
+        target = "feature" if keptBy == "target" else "other"
+        node = rw.sidebar.findNodeByRef(f"refs/heads/{target}")
+        triggerMenuAction(rw.sidebar.makeNodeMenu(node), "switch to")
+        acceptQMessageBox(rw, "switch to")  # No "lose track" warning follows
+        assert rw.repo.head_branch_shorthand == target
 
 
 @pytest.mark.parametrize("numLost", [1, 2, 3])
