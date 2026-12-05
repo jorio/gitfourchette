@@ -388,7 +388,7 @@ def testDeleteBranch(tempDir, mainWindow, method):
     assert "somebranch" not in repo.branches.local
 
 
-@pytest.mark.parametrize("keptBy", ["", "tag", "worktree"])
+@pytest.mark.parametrize("keptBy", ["", "tag", "worktree", "stash"])
 def testDeleteBranchSaysHowManyCommitsBecomeUnreachable(tempDir, mainWindow, keptBy):
     wd = unpackRepo(tempDir)
     shell("""
@@ -402,6 +402,8 @@ def testDeleteBranchSaysHowManyCommitsBecomeUnreachable(tempDir, mainWindow, kep
         shell("git tag keep topic~1", wd)  # keeps "one" reachable
     elif keptBy == "worktree":
         shell(f"git worktree add -q --detach {tempDir.name}/otherworktree topic", wd)  # keeps both
+    elif keptBy == "stash":
+        shell("git switch -q topic\necho change >> a/a1.txt\ngit stash -q\ngit switch -q master", wd)  # stashes are temporary: keeps neither
 
     rw = mainWindow.openRepo(wd)
     triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/topic")), "delete")
@@ -1500,19 +1502,16 @@ def testMightLoseDetachedHead(tempDir, mainWindow, method):
     assert looseOid not in rw.repoModel.graph.commitRows
 
 
-@pytest.mark.parametrize("keptBy", ["branchBeyondLoadedCommits", "stash", "customRef"])
+@pytest.mark.parametrize("keptBy", ["branchBeyondLoadedCommits", "customRef"])
 def testNoLostCommitWarningWhenARefKeepsDetachedHead(tempDir, mainWindow, keptBy):
     wd = unpackRepo(tempDir)
     if keptBy == "branchBeyondLoadedCommits":
         GFApplication.applyPrefs(maxCommits=5)
         shell("git switch --detach $(git rev-list master | tail -1)", wd)  # Oldest commit
     else:
+        assert keptBy == "customRef"
         shell("git switch --detach master\ngit commit --allow-empty -m 'kept'", wd)
-        if keptBy == "stash":
-            shell("echo change >> a/a1.txt\ngit stash", wd)  # The stash's parent is HEAD
-        else:
-            assert keptBy == "customRef"
-            shell("git update-ref refs/custom/keep HEAD", wd)
+        shell("git update-ref refs/custom/keep HEAD", wd)
 
     rw = mainWindow.openRepo(wd)
     if keptBy == "branchBeyondLoadedCommits":
@@ -1521,6 +1520,36 @@ def testNoLostCommitWarningWhenARefKeepsDetachedHead(tempDir, mainWindow, keptBy
     node = rw.sidebar.findNodeByRef("refs/heads/master")
     triggerMenuAction(rw.sidebar.makeNodeMenu(node), "switch to")
     acceptQMessageBox(rw, "switch to")  # No "lose track" warning follows
+    assert rw.repo.head_branch_shorthand == "master"
+
+
+@pytest.mark.parametrize("stashIndex", [0, 1])
+def testLostCommitWarningIgnoresStashes(tempDir, mainWindow, stashIndex):
+    """
+    Stashes are temporary, so they don't keep a detached HEAD. Without this,
+    only the latest stash would keep it, since older ones aren't refs.
+    """
+    wd = unpackRepo(tempDir)
+    shell("""
+        git switch --detach master
+        git commit --allow-empty -m 'lost commit'
+        echo change >> a/a1.txt
+        git stash
+    """, wd)  # The stash's parent is HEAD
+    if stashIndex == 1:
+        # Push that stash down to stash@{1}, then go back to the lost commit
+        shell("""
+            git switch --detach master
+            echo change >> a/a2.txt
+            git stash
+            git switch --detach stash@{1}^
+        """, wd)
+
+    rw = mainWindow.openRepo(wd)
+    node = rw.sidebar.findNodeByRef("refs/heads/master")
+    triggerMenuAction(rw.sidebar.makeNodeMenu(node), "switch to")
+    acceptQMessageBox(rw, "switch to")
+    acceptQMessageBox(rw, "lose track of the detached HEAD")
     assert rw.repo.head_branch_shorthand == "master"
 
 
@@ -1545,7 +1574,7 @@ def testLostCommitWarningIgnoresSkewedCommitDates(tempDir, mainWindow, keptBy):
     wd = makeSkewedHistory(tempDir)
 
     if keptBy == "olderstash":
-        # Only an older stash (stash@{1}) keeps feature's tip in the graph
+        # Only an older stash (stash@{1}) still reaches feature's tip
         shell("""
             git switch -q --detach feature
             echo change > a.txt
