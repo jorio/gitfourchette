@@ -45,12 +45,13 @@ def commitsLeftBehind(task: RepoTask, target: str) -> RepoTask.Flow[int]:
     """
     How many commits moving a detached HEAD to `target` would leave that no ref
     reaches, which `git checkout` warns about ("you are leaving N commits behind").
+    Unlike git checkout, we don't count a stash as a ref (see commitsOnlyOn).
     """
     if not task.repo.head_is_detached:
         return 0
 
     # Like git checkout: this worktree's refs, not HEAD or other worktrees' HEADs
-    keepers = [target, "--single-worktree", "--exclude=HEAD", "--all"]
+    keepers = [target, "--single-worktree", "--exclude=HEAD", "--exclude=refs/stash", "--all"]
     lostIds = yield from listCommits(task, "HEAD", "--not", *keepers)
 
     head = task.repo.head_commit
@@ -69,9 +70,12 @@ def commitsOnlyOn(task: RepoTask, refNames: list[str]) -> RepoTask.Flow[int]:
     """
     How many commits only these refs reach. Deleting the refs would leave those
     commits unreachable from any other ref or worktree HEAD.
+
+    Stashes don't count: they're temporary, and only the latest one is a ref,
+    so older stashes wouldn't keep anything reachable anyway.
     """
     # Ref names can't contain glob characters, so each --exclude matches one ref
-    keepers = [f"--exclude={refName}" for refName in refNames] + ["--all"]
+    keepers = [f"--exclude={refName}" for refName in refNames] + ["--exclude=refs/stash", "--all"]
     lostIds = yield from listCommits(task, *refNames, "--not", *keepers)
 
     for refName in refNames:
