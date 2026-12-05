@@ -846,6 +846,10 @@ class RestoreRevisionToWorkdir(RepoTask):
             _numEntries, _stagedDeltas, unstagedDeltas = gitStatus.readStatusPorcelainV2Z(None)
             lostPaths = [d.new.path for d in unstagedDeltas]
 
+            # git status may have seen changes that the file lists don't show yet.
+            # Refresh them even if the user cancels.
+            self.epilog.effects |= TaskEffects.Workdir
+
         if not existsNow:
             actionVerb = _("recreated")
         elif delete:

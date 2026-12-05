@@ -217,6 +217,28 @@ def testRestoreRevisionBacksUpFileNamedLikePathspecMagic(tempDir, mainWindow):
     assert trash.trashFiles[0].read_text(encoding="utf-8") == "uncommitted change\n"
 
 
+def testRestoreRevisionCanceledShowsChangesItFound(tempDir, mainWindow):
+    """
+    Restoring a file runs git status to see if it has uncommitted changes.
+    If the user cancels, GF must still show the changes that git status saw.
+    """
+    wd = unpackRepo(tempDir)
+    rw = mainWindow.openRepo(wd)
+    assert qlvGetRowData(rw.dirtyFiles) == []
+
+    writeFile(f"{wd}/master.txt", "changed behind GF's back\n")  # No refresh
+
+    oid = Oid(hex="58be4659bb571194ed4562d04b359d26216f526e")
+    rw.jump(NavLocator.inCommit(oid, "master.txt"), check=True)
+    triggerContextMenuAction(rw.committedFiles.viewport(), "restore/as of.+commit")
+    rejectQMessageBox(rw, "restore.+uncommitted changes")
+    assert readTextFile(f"{wd}/master.txt") == "changed behind GF's back\n"
+    assert rw.repoModel.numUncommittedChanges == 1
+
+    rw.jump(NavLocator.inUnstaged("master.txt"), check=True)
+    assert qlvGetRowData(rw.dirtyFiles) == ["master.txt"]
+
+
 def testRevertCommittedFile(tempDir, mainWindow):
     wd = unpackRepo(tempDir)
     rw = mainWindow.openRepo(wd)
