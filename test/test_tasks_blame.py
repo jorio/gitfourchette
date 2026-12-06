@@ -326,7 +326,7 @@ def testBlameGutterToolTips(blameWindow):
 
     # Ensure no tooltip beyond last line
     beyondLastLine = linePos + QPoint(0, 50)
-    with pytest.raises(TimeoutError):
+    with pytest.raises(KeyError):
         summonToolTip(blameWindow.textEdit.gutter, beyondLastLine)
 
 

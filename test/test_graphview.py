@@ -492,6 +492,8 @@ def testRefSortFavorsHeadBranch(tempDir, mainWindow):
 
 @pytest.mark.skipif(QT5, reason="Qt 5 (deprecated) is finicky with this test, but Qt 6 is fine")
 def testCommitToolTip(tempDir, mainWindow):
+    mainWindow.resize(1500, 600)
+
     wd = unpackRepo(tempDir)
 
     sig1 = TEST_SIGNATURE
@@ -502,12 +504,11 @@ def testCommitToolTip(tempDir, mainWindow):
     rw = mainWindow.openRepo(wd)
     row = 1
 
-    mainWindow.resize(1500, 600)
     QTest.qWait(0)
-    with pytest.raises(TimeoutError):
+    with pytest.raises(KeyError):
         qlvSummonToolTip(rw.graphView, row, x=16)
 
-    QTest.qWait(100)
+    QTest.qWait(0)
     toolTip = qlvSummonToolTip(rw.graphView, row)
     assert "should be elided" not in toolTip
     assert "a.u.thor@example.com" in toolTip
@@ -521,6 +522,7 @@ def testCommitToolTip(tempDir, mainWindow):
     # Amend, committer and author are different
     shell("git commit --amend -m 'AMENDED 1'", wd, authorSig=None)
     rw.refreshRepo()
+    QTest.qWait(0)
     toolTip = qlvSummonToolTip(rw.graphView, row)
     toolTip = stripHtml(toolTip)
     assert re.search("^A U Thor", toolTip)
@@ -532,6 +534,7 @@ def testCommitToolTip(tempDir, mainWindow):
           directory=wd, authorSig=sig1, committerSig=sig2)
 
     rw.refreshRepo()
+    QTest.qWait(0)
     toolTip = qlvSummonToolTip(rw.graphView, row)
     toolTip = stripHtml(toolTip)
     assert longMessage in toolTip
