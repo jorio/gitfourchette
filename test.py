@@ -97,9 +97,7 @@ def run():
             die("*** Live logging won't work with parallel tests. Please pass -1 or drop -g.")
 
     if args.cov:
-        extraArgs.extend(["--cov=gitfourchette", "--cov-report=term"])
-        if not isCI:
-            extraArgs.append("--cov-report=html")
+        extraArgs.extend(["--cov=gitfourchette", f"--cov-report={'' if isCI else 'html'}"])
 
     os.environ["PYTEST_QT_API"] = args.qt
     exitCode = pytest.main(extraArgs + forwardArgs)

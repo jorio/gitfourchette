@@ -170,6 +170,18 @@ jobs:
           coverage report
           coverage html
       - uses: actions/upload-artifact@v7
+        id: upload-report
         with:
           path: coverage_html_report
           name: ${{ github.job }}-${{ github.run_number }}
+      - if: success()
+        run: |
+          {
+            echo "## Coverage: $(coverage report --format=total)% ([HTML report](${{ steps.upload-report.outputs.artifact-url }}))"
+            echo "<details>"
+            echo "<summary>File breakdown</summary>"
+            echo ""
+            coverage report --format=markdown | sed  's/ gitfourchette\// /'
+            echo ""
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
