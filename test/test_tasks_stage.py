@@ -308,9 +308,14 @@ def testBracketsInFileNameMatchOnlyThatFile(tempDir, mainWindow, action):
 
 @pytest.mark.parametrize("action", ["stage", "unstage", "discard", "discardUntracked"])
 def testManyFilesExceedingWindowsCommandLineLimit(tempDir, mainWindow, action):
-    # Together, these paths exceed the 32767-character limit of a Windows command line
     wd = unpackRepo(tempDir)
-    names = [f"some/longish/folder/name/file-{i:04}.txt" for i in range(1000)]
+
+    # Together, these paths exceed the 32767-character limit of a Windows command line.
+    # Keep file count reasonable to keep test runtime under control.
+    width = 100 if WINDOWS else 200
+    count = 1 + 32767 // width
+    names = [str(i).zfill(width) for i in range(count)]
+
     for name in names:
         writeFile(f"{wd}/{name}", "original\n")
     if action != "discardUntracked":

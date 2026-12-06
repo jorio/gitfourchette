@@ -237,9 +237,8 @@ def testRefSortModes(tempDir, mainWindow, headerKind, leafKind):
     assert getNodeDatas() == sortedByNameDesc
 
     # Test clearing via prefs
-    pause(1)  # Let a full second roll over so that refSortResetDate (timestamp) changes
     dlg = GFApplication.instance().openPrefsDialog("refSort")
-    comboBox: QComboBox = dlg.findChild(QWidget, "prefctl_refSort")
+    comboBox = dlg.findChild(QComboBox, "prefctl_refSort")
     qcbSetIndex(comboBox, "name.+a-z")
     dlg.accept()
     acceptQMessageBox(mainWindow, "take effect.+until you reload")

@@ -113,24 +113,29 @@ def testLexJobCaching(tempDir, mainWindow):
     assert job is getNewLexJob()
 
 
-def testEvictLexJobFromCache(tempDir, mainWindow):
+def testEvictLexJobFromCache(tempDir, mainWindow, monkeypatch):
+    lexBudget = 64 * 1024
+    monkeypatch.setattr(LexJobCache, "MaxBudget", lexBudget)
+
     GFApplication.applyPrefs(largeFileThresholdKB=1_000_000)
     assert not LexJobCache.cache
     assert LexJobCache.totalFileSize == 0
 
     wd = unpackRepo(tempDir)
 
-    bigChunk = SAMPLE_CODE * 100
-    bigChunk += "\n# Differentiator: XXXX"
+    # Have each small file fill up 1/10th of LexJob cache budget
+    smallFile = SAMPLE_CODE * (lexBudget // (10 * len(SAMPLE_CODE)))
+    smallFile += "\n# Differentiator: XXXX"
+    assert len(smallFile) < lexBudget // 4
 
     # Make one too many copies of the file to fit in LexJob cache
-    numCopies = 1 + LexJobCache.MaxBudget // len(bigChunk)
+    numCopies = 1 + LexJobCache.MaxBudget // len(smallFile)
     for i in range(numCopies):
-        blobContents = bigChunk.removesuffix("XXXX") + f"{i:04}"
+        blobContents = smallFile.removesuffix("XXXX") + f"{i:04}"
         writeFile(f"{wd}/copy{i:04}.py", blobContents)
 
     # Create a giant file that doesn't fit in cache
-    writeFile(f"{wd}/giantfile.py", SAMPLE_CODE * (1 + LexJobCache.MaxBudget // len(SAMPLE_CODE)))
+    writeFile(f"{wd}/giantfile.py", SAMPLE_CODE * (1 + lexBudget // len(SAMPLE_CODE)))
 
     rw = mainWindow.openRepo(wd)
 

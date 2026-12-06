@@ -250,7 +250,9 @@ class RepoModel:
 
         self.prefs = RepoPrefs.initForRepo(repo)
 
-        if settings.prefs.refSortClearTimestamp > self.prefs.refSortClearTimestamp:
+        globalTimestamp = settings.prefs.refSortClearTimestamp
+        localTimestamp = self.prefs.refSortClearTimestamp
+        if globalTimestamp > 0 and globalTimestamp >= localTimestamp:
             self.prefs.clearRefSort()
 
         # Prime ref cache after loading prefs (prefs contain hidden ref patterns)
