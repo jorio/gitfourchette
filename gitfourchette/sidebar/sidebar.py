@@ -297,6 +297,8 @@ class Sidebar(QTreeView):
 
                 TaskBook.action(self, NewBranchFromRef, _("New &Branch Here…"), taskArgs=refName),
 
+                ActionDef(_("&Copy Branch Name"), lambda: self.copyToClipboard(branchName)),
+
                 ActionDef.SEPARATOR,
 
                 ActionDef(_("&Hide in Graph"),
@@ -344,6 +346,8 @@ class Sidebar(QTreeView):
                 TaskBook.action(self, NewBranchFromRef, _("New Local &Branch Here…"), taskArgs=refName),
 
                 TaskBook.action(self, FetchRemoteBranch, _("&Fetch New Commits"), taskArgs=refName),
+
+                ActionDef(_("&Copy Branch Name"), lambda: self.copyToClipboard(shorthand)),
 
                 ActionDef.SEPARATOR,
 

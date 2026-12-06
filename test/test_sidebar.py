@@ -869,3 +869,28 @@ def testSidebarHideSubmoduleSectionWithoutSubmodules(tempDir, mainWindow):
     rw.refreshRepo()
 
     assert sb.findNodeByKind(SidebarItem.Submodule)
+
+
+def testSidebarCopyBranchName(tempDir, mainWindow):
+    wd = unpackRepo(tempDir)
+    shell("""
+        git branch folder/leaf
+        git update-ref refs/remotes/origin/folder/leaf HEAD
+    """, wd)
+
+    rw = mainWindow.openRepo(wd)
+    sb = rw.sidebar
+
+    cases = [
+        ("refs/heads/master", "master"),
+        ("refs/heads/folder/leaf", "folder/leaf"),
+        ("refs/remotes/origin/master", "origin/master"),
+        ("refs/remotes/origin/folder/leaf", "origin/folder/leaf"),
+    ]
+
+    for ref, expected in cases:
+        node = sb.findNodeByRef(ref)
+        menu = sb.makeNodeMenu(node)
+        triggerMenuAction(menu, "copy branch name")
+        assert QApplication.clipboard().text() == expected
+        assert expected in mainWindow.statusBar2.currentMessage()
