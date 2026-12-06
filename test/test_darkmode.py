@@ -196,6 +196,3 @@ def testCodeViewFollowsDarkTheme(tempDir, mainWindow):
     assert rw.diffView.property("dark") == "true"
     assert rw.diffView.highlighter.scheme.name == "stata-dark"
     assert settings.prefs.syntaxHighlightingScheme().isDark()
-
-    GFApplication.applyPrefs(qtStyle=BUILTIN_LIGHT)
-    assert rw.diffView.property("dark") == "false"

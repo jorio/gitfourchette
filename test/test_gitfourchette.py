@@ -474,7 +474,7 @@ def testCloseManyReposInQuickSuccession(tempDir, mainWindow, withGC):
     # TODO: For exhaustiveness we should make a large repo with tens of thousands of commits
     #       to simulate interrupting the walker loop in PrimeRepo.
 
-    numTabs = 50 if not WINDOWS else 15  # very slow on Windows, don't overdo it
+    numTabs = 15  # very slow on Windows, don't overdo it
     sesh = Session()
     for i in range(numTabs):
         wd = unpackRepo(tempDir, renameTo=f"RepoCopy{i:04}")

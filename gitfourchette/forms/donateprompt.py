@@ -16,6 +16,7 @@ class DonatePrompt(QDialog):
     InitialDelay = 60
     PostponeDelay = 90
     SuggestedAmount = float(3)  # float: for Qt 5 compat (QLocale.toCurrencyString)
+    ThankYouDelay = 1250
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -109,7 +110,7 @@ class DonatePrompt(QDialog):
         self.setCursor(Qt.CursorShape.WaitCursor)
 
         self.openDonateLinkOnClose = True
-        QTimer.singleShot(1250, self.close)
+        QTimer.singleShot(DonatePrompt.ThankYouDelay, self.close)
 
     def onByeButtonPressed(self):
         settings.prefs.donatePrompt = -1

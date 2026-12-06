@@ -37,7 +37,6 @@ HAS_GPG = bool(shutil.which("gpg"))
 
 # Mac CI can be very slow to start processes
 DEFAULT_TIMEOUT = 5_000 if not CI_TESTMODE else 20_000
-TOOLTIP_TIMEOUT = 3_000
 
 requiresNetwork = pytest.mark.skipif(
     os.environ.get("TESTNET", "") in {"0", ""},
@@ -951,9 +950,7 @@ def summonToolTip(target: QWidget, localPoint=QPoint_zero):
 
     # Sometimes, especially on Windows, a tooltip may remain from wherever the
     # mouse happened to be. Just discard it.
-    if QToolTip.isVisible():
-        QToolTip.hideText()
-        waitUntilTrue(lambda: not QToolTip.isVisible(), timeout=TOOLTIP_TIMEOUT)
+    waitUntilTrue(tryHideToolTip)
 
     # Help out macOS
     target.activateWindow()
@@ -969,21 +966,26 @@ def summonToolTip(target: QWidget, localPoint=QPoint_zero):
     # so post a QHelpEvent instead.
     helpEvent = QHelpEvent(QEvent.Type.ToolTip, localPoint, target.mapToGlobal(localPoint))
     QApplication.instance().postEvent(target, helpEvent)
-
-    waitUntilTrue(QToolTip.isVisible, timeout=TOOLTIP_TIMEOUT)
+    QTest.qWait(0)
+    if not QToolTip.isVisible():
+        raise KeyError("no tooltip!")
     text = QToolTip.text()
 
-    QToolTip.hideText()
-    waitUntilTrue(lambda: not QToolTip.isVisible(), timeout=TOOLTIP_TIMEOUT)  # may need some time to fade out
+    # Don't leak it
+    waitUntilTrue(tryHideToolTip)  # may need some time to fade out
 
     return text
+
+
+def tryHideToolTip() -> bool:
+    QToolTip.hideText()
+    return not QToolTip.isVisible()
 
 
 def dismissToolTip(pattern: str):
     assert QToolTip.isVisible()
     assert re.search(pattern, QToolTip.text(), re.IGNORECASE)
-    QToolTip.hideText()
-    waitUntilTrue(lambda: not QToolTip.isVisible())
+    waitUntilTrue(tryHideToolTip)
 
 
 def shell(script: str, directory: str, authorSig=TEST_SIGNATURE, committerSig=TEST_SIGNATURE):

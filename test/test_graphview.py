@@ -11,6 +11,7 @@ from gitfourchette.graphview.commitlogdelegate import CommitLogDelegate
 from gitfourchette.graphview.commitlogmodel import SpecialRow
 from gitfourchette.graphview.graphview import GraphView
 from gitfourchette.nav import NavLocator
+from gitfourchette.settings import GraphRowHeight
 from gitfourchette.tasks import QueryCommitsTouchingPath
 from .util import *
 
@@ -491,6 +492,8 @@ def testRefSortFavorsHeadBranch(tempDir, mainWindow):
 
 @pytest.mark.skipif(QT5, reason="Qt 5 (deprecated) is finicky with this test, but Qt 6 is fine")
 def testCommitToolTip(tempDir, mainWindow):
+    mainWindow.resize(1500, 600)
+
     wd = unpackRepo(tempDir)
 
     sig1 = TEST_SIGNATURE
@@ -501,12 +504,11 @@ def testCommitToolTip(tempDir, mainWindow):
     rw = mainWindow.openRepo(wd)
     row = 1
 
-    mainWindow.resize(1500, 600)
     QTest.qWait(0)
-    with pytest.raises(TimeoutError):
+    with pytest.raises(KeyError):
         qlvSummonToolTip(rw.graphView, row, x=16)
 
-    QTest.qWait(100)
+    QTest.qWait(0)
     toolTip = qlvSummonToolTip(rw.graphView, row)
     assert "should be elided" not in toolTip
     assert "a.u.thor@example.com" in toolTip
@@ -520,6 +522,7 @@ def testCommitToolTip(tempDir, mainWindow):
     # Amend, committer and author are different
     shell("git commit --amend -m 'AMENDED 1'", wd, authorSig=None)
     rw.refreshRepo()
+    QTest.qWait(0)
     toolTip = qlvSummonToolTip(rw.graphView, row)
     toolTip = stripHtml(toolTip)
     assert re.search("^A U Thor", toolTip)
@@ -531,6 +534,7 @@ def testCommitToolTip(tempDir, mainWindow):
           directory=wd, authorSig=sig1, committerSig=sig2)
 
     rw.refreshRepo()
+    QTest.qWait(0)
     toolTip = qlvSummonToolTip(rw.graphView, row)
     toolTip = stripHtml(toolTip)
     assert longMessage in toolTip
@@ -830,15 +834,14 @@ def testRestoreCurrentIndexAfterGraphSplicing(tempDir, mainWindow):
 
 
 def testDontScrollToSameCommitOnRefresh(tempDir, mainWindow):
+    GFApplication.instance().applyPrefs(graphRowHeight=GraphRowHeight.Spacious)
+    mainWindow.resize(1000, 500)
+
     wd = unpackRepo(tempDir)
 
     # Create enough commits to get scroll bars
-    commands = [f"git commit --allow-empty -m bogus{i}" for i in range(200)]
-    # Issue commands in smaller batches so slow Windows runners don't time out
-    batchSize = 50
-    for start in range(0, len(commands), batchSize):
-        batch = commands[start : start + batchSize]
-        shell("\n".join(batch), wd)
+    commands = [f"git commit --allow-empty -m bogus{i}" for i in range(30)]
+    shell("\n".join(commands), wd)
 
     rw = mainWindow.openRepo(wd)
     vsb = rw.graphView.verticalScrollBar()

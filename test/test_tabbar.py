@@ -11,14 +11,14 @@ from .util import *
 
 
 def testTabOverflow(tempDir, mainWindow):
-    numRepos = 10
+    numRepos = 4
     tabWidget = mainWindow.tabs
     tabBar = mainWindow.tabs.tabs
 
     mainWindow.resize(1024, 480)  # make sure we start with a somewhat wide window
 
     for i in range(numRepos):
-        wd = unpackRepo(tempDir, renameTo=f"RepoCopy{i:04}")
+        wd = unpackRepo(tempDir, renameTo=f"RepoCopy{i:04} With A Very Long Name To Trigger An Overflow")
         mainWindow.openRepo(wd)
         QTest.qWait(1)
 
@@ -26,7 +26,7 @@ def testTabOverflow(tempDir, mainWindow):
             assert not tabWidget.overflowGradient.isVisible()
             assert not tabWidget.overflowButton.isVisible()
 
-    mainWindow.resize(640, 480)  # make sure it's narrow enough for overflow
+    mainWindow.resize(512, 480)  # make sure it's narrow enough for overflow
     QTest.qWait(1)
 
     assert tabWidget.currentIndex() == numRepos - 1

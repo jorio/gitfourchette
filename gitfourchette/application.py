@@ -57,6 +57,7 @@ class GFApplication(QApplication):
     askpassServer: GFIpcServer | None
     singleInstanceSocket: SingleInstanceSocket | None
     mountManager: MountManager | None
+    cachedStyleInfo: tuple[str, QPalette] | None
 
     @classmethod
     def instance(cls) -> GFApplication:
@@ -84,6 +85,7 @@ class GFApplication(QApplication):
         self.askpassServer = None
         self.singleInstanceSocket = None
         self.restylingGuard = 0
+        self.cachedStyleInfo = None
 
         # Show an error dialog in case of unhandled exceptions.
         # Note that debuggers may override the exception hook.
@@ -607,6 +609,12 @@ class GFApplication(QApplication):
             styleEngine = stylePref
             palette = QPalette()
             break
+
+        # Unit test speedup: don't reset the same style + palette
+        styleInfo = (styleEngine, palette)
+        if styleInfo == self.cachedStyleInfo:
+            return
+        self.cachedStyleInfo = styleInfo
 
         # Set custom palette, or reset standard palette
         self.setPalette(palette)

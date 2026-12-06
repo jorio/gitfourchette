@@ -523,10 +523,14 @@ def testDiffVeryLongLines(tempDir, mainWindow):
 
 
 def testDiffLargeFile(tempDir, mainWindow):
+    kilobytes = 64
+    lineWidth = 10
+    numLines = 1024*kilobytes // lineWidth
+
+    GFApplication.instance().applyPrefs(largeFileThresholdKB=kilobytes-1)
     wd = unpackRepo(tempDir)
 
-    # About one megabyte
-    contents = "\n".join(f"{i:08x}." for i in range(100_000)) + "\n"
+    contents = "\n".join(str(i).zfill(lineWidth-1) for i in range(numLines)) + "\n"
     writeFile(f"{wd}/bigfile.txt", contents)
 
     rw = mainWindow.openRepo(wd)
@@ -537,7 +541,7 @@ def testDiffLargeFile(tempDir, mainWindow):
 
     qteClickLink(rw.specialDiffView, "load.+anyway")
     assert rw.diffView.isVisible()
-    assert rw.diffView.toPlainText().rstrip() == "@@ -0,0 +1,100000 @@\n" + contents.rstrip()
+    assert rw.diffView.toPlainText().rstrip() == f"@@ -0,0 +1,{numLines} @@\n" + contents.rstrip()
 
 
 def testDiffLargeFilesWithVeryLongLines(tempDir, mainWindow):
