@@ -62,20 +62,24 @@ class SessionContext:
 
 
 def testRestoreSession(tempDir, mainWindow):
+    numRepos = 4
+    killRepo = 1
+    selectRepo = 2
+
     # ----------------------------------------------
     # Session 1
 
     with SessionContext() as window:
-        for i in range(10):
-            wd = unpackRepo(tempDir, renameTo=f"RepoCopy{i:04}")
+        for i in range(numRepos):
+            wd = unpackRepo(tempDir, renameTo=f"RepoCopy{i}")
             window.openRepo(wd)
             QTest.qWait(1)
 
-        assert window.tabs.count() == 10
-        window.tabs.setCurrentIndex(5)
+        assert window.tabs.count() == numRepos
+        window.tabs.setCurrentIndex(selectRepo)
 
         rw = window.currentRepoWidget()
-        assert rw.repo.repo_name() == "RepoCopy0005"
+        assert rw.repo.repo_name() == f"RepoCopy{selectRepo}"
 
         # Collapse something in sidebar
         originNode = rw.sidebar.findNodeByKind(SidebarItem.Remote)
@@ -90,25 +94,25 @@ def testRestoreSession(tempDir, mainWindow):
         # Set repo nickname
         triggerMenuAction(window.menuBar(), "repo/rename")
         tid = findQDialog(window, "nickname", t=TextInputDialog)
-        tid.lineEdit.setText("Nickname0005")
+        tid.lineEdit.setText("MyNickname")
         tid.accept()
 
     # ----------------------------------------------
     # Make one of the repos inaccessible
 
-    os.rename(f"{tempDir.name}/RepoCopy0003", f"{tempDir.name}/RepoCopy0003-gone")
+    os.rename(f"{tempDir.name}/RepoCopy{killRepo}", f"{tempDir.name}/RepoCopy{killRepo}-gone")
 
     # ----------------------------------------------
     # Session 2
 
     with SessionContext(end=False) as window:
         # We've lost one of the repos
-        acceptQMessageBox(window, r"session could.?n.t be restored.+RepoCopy0003")
-        assert window.tabs.count() == 9
+        acceptQMessageBox(window, fr"session could.?n.t be restored.+RepoCopy{killRepo}")
+        assert window.tabs.count() == numRepos-1
 
         # Should restore to same tab
         rw = window.currentRepoWidget()
-        assert rw.repo.repo_name() == "RepoCopy0005"
+        assert rw.repo.repo_name() == f"RepoCopy{selectRepo}"
 
         # Make sure origin node is still collapsed
         originNode = rw.sidebar.findNodeByKind(SidebarItem.Remote)
@@ -120,7 +124,7 @@ def testRestoreSession(tempDir, mainWindow):
         assert rw.sidebar.sidebarModel.isExplicitlyHidden(hiddenBranchNode)
 
         # Make sure nickname still set
-        assert window.tabs.tabs.tabText(window.tabs.currentIndex()) == "Nickname0005"
+        assert window.tabs.tabs.tabText(window.tabs.currentIndex()) == "MyNickname"
 
 
 def testCommandLinePaths(tempDir, mainWindow):
@@ -145,8 +149,13 @@ def testCommandLinePaths(tempDir, mainWindow):
         assert window.tabs.widget(1).workdir == os.path.realpath(wd2)
 
 
-def testDonatePrompt(mainWindow):
+def testDonatePrompt(mainWindow, monkeypatch):
     from gitfourchette import settings
+
+    # Speed up this test
+    minStartups = min(DonatePrompt.MinStartups, 3)
+    monkeypatch.setattr(DonatePrompt, "MinStartups", minStartups)
+    monkeypatch.setattr(DonatePrompt, "ThankYouDelay", 0)
 
     now = QDateTime.currentDateTime().toSecsSinceEpoch()
     secondsInADay = 60 * 60 * 24
@@ -159,14 +168,14 @@ def testDonatePrompt(mainWindow):
         settings.prefs.write(True)
 
     # Launch many sessions in the same day - Donate prompt mustn't show up
-    for _dummy in range(15):
+    for _dummy in range(minStartups):
         # Don't schedule the prompt before hitting 10 launches
         assert 0 == settings.prefs.donatePrompt
 
         with SessionContext() as window:
             assert not window.findChild(DonatePrompt)
 
-    # 15th launch should schedule donate prompt to appear in 60 days
+    # Nth launch should schedule donate prompt to appear in 60 days
     assert 59 <= daysToNextPrompt() <= 61
 
     # Force prompt to appear at the next launch for this test
@@ -205,7 +214,7 @@ def testDonatePrompt(mainWindow):
         assert not services.urls
         donate: DonatePrompt = window.findChild(DonatePrompt)
         donate.ui.donateButton.click()
-        QTest.qWait(1500)
+        QTest.qWait(0)
         assert len(services.urls) == 1
         assert services.urls[0].toString() == "https://ko-fi.com/jorio"
 

@@ -200,6 +200,11 @@ def testSyntaxHighlightingFillInFallbackTokenTypes(tempDir, mainWindow):
     writeFile(f"{wd}/hello.yml", "- name: Hello\n")
 
     from gitfourchette.settings import prefs
+
+    # Switch to a new scheme to prime the high-contrast scheme
+    assert prefs.syntaxHighlightingScheme().name.startswith("stata")
+    GFApplication.applyPrefs(syntaxHighlighting="igor")
+
     scheme = prefs.syntaxHighlightingScheme()
     numKnownTokens1 = len(scheme.highContrastScheme)
 

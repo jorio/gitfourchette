@@ -1019,7 +1019,7 @@ def testAutoFetch(tempDir, mainWindow, enabled):
             x for x in rw.repo.branches.remote if x.startswith("localfs/") and x != "localfs/HEAD"}
 
         # Manually trigger the auto-fetch timer timeout to simulate the timer firing.
-        with DelayGitCommandContext(delay=2):  # Keep busy for a while so we can check the status message.
+        with DelayGitCommandContext(delay=1):  # Keep busy for a while so we can check the status message.
             rw.lastAutoFetchTime = 0
             rw.onAutoFetchTimerTimeout()
 
