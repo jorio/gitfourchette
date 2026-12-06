@@ -16,6 +16,20 @@ debrief()
     # In test mode, don't start a shell
     [ $_GF_TESTMODE -ne 0 ] && echo "TEST MODE: EXITING NOW." && exit $exitcode
 
+    autoclose=${_GF_AUTOCLOSE:--1}
+    if [ $exitcode -eq 0 ] && [ "$autoclose" -eq 0 ]; then
+        exit $exitcode
+    elif [ $exitcode -eq 0 ] && [ "$autoclose" -gt 0 ]; then
+        printf "\n%b %s " "$brand" "$_GF_TIMEOUTPROMPT"
+        if IFS='' read -t "$autoclose" -rn1 reply; then
+            [[ "$reply" == $'\033' ]] && exit $exitcode  # ESC closes immediately
+            printf "\n\n"
+            return
+        else
+            exit $exitcode  # Timed out (or EOF)
+        fi
+    fi
+
     while true; do
       # Ask user whether to start a shell or exit
       printf "\n%b %s " "$brand" "$_GF_KEYPROMPT"

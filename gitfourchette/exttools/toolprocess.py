@@ -301,11 +301,17 @@ class ToolProcess(QProcess):
             replacements={"$L": a, "$R": b})
 
     @classmethod
-    def startTerminal(cls, parent: QWidget, workdir: str, commandTokens: list[str] | None = None):
+    def startTerminal(
+            cls,
+            parent: QWidget,
+            workdir: str,
+            commandTokens: list[str] | None = None,
+            autoCloseTimeout: int | None = None,
+    ):
         if commandTokens is None:
             commandTokens = []
 
-        launcherScriptPath = ToolCommands.makeTerminalScript(workdir, commandTokens)
+        launcherScriptPath = ToolCommands.makeTerminalScript(workdir, commandTokens, autoCloseTimeout=autoCloseTimeout)
 
         if WINDOWS:  # Compatibility with bash.exe
             launcherScriptPath = Path(launcherScriptPath).as_posix()

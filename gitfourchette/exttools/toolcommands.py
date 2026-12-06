@@ -315,7 +315,12 @@ class ToolCommands:
         return True
 
     @classmethod
-    def makeTerminalScript(cls, workdir: str, commandTokens: list[str]) -> str:
+    def makeTerminalScript(
+            cls,
+            workdir: str,
+            commandTokens: list[str],
+            autoCloseTimeout: int | None = None,
+    ) -> str:
         # While we could simply export the parameters as environment variables
         # then run termcmd.sh from the static assets, this approach fails if
         # the terminal is a Flatpak (custom env vars always seem to be erased).
@@ -337,6 +342,7 @@ class ToolCommands:
         nKey = "n"
         exitMessage = _("Command exited with code:")
         keyPrompt = _("Continue in a shell?") + f" [{yKey.upper()}/{nKey}]"
+        timeoutPrompt = _("Press any key to continue in the shell")
 
         script = textwrap.dedent(f"""\
             #!/usr/bin/env bash
@@ -346,6 +352,8 @@ class ToolCommands:
             _GF_NKEY={shlex.quote(nKey)}
             _GF_EXITMESSAGE={shlex.quote(exitMessage)}
             _GF_KEYPROMPT={shlex.quote(keyPrompt)}
+            _GF_TIMEOUTPROMPT={shlex.quote(timeoutPrompt)}
+            _GF_AUTOCLOSE={-1 if autoCloseTimeout is None else autoCloseTimeout}
             _GF_WORKDIR={shlex.quote(workdir)}
             _GF_TESTMODE={"1" if APP_TESTMODE else "0"}
             source {shlex.quote(str(termcmdPath))}

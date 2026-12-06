@@ -650,6 +650,15 @@ def _userCommandsGuide() -> str:
     </pre>""")
     markup += paragraphs(_("You may use the following placeholders in your commands:"))
     markup += _tokenReferenceTable(UserCommand.tokenHelpTable())
+    markup += paragraphs(_("You may prepend the following modifiers to a command:"))
+    markup += _tokenReferenceTable({
+        UserCommand.AlwaysConfirmPrefix: _("Always ask for confirmation before running the command"),
+        UserCommand.AutoClosePrefix: _("Close the terminal immediately when the command succeeds"),
+        f"{UserCommand.AutoClosePrefix}<i>N</i>": _(
+            "Wait <i>N</i> seconds before closing the terminal when the command succeeds "
+            "(press any key to stay in the shell; e.g. {0})",
+            f"<tt>{UserCommand.AutoClosePrefix}3</tt>"),
+    })
     markup += paragraphs(linkify(_("For advanced usage tips, please visit [the user’s guide]."
                                    ), _userCommandsGuideUrl))
     return markup

@@ -5,6 +5,7 @@
 # -----------------------------------------------------------------------------
 
 import dataclasses
+import subprocess
 
 from gitfourchette.exttools.usercommand import UserCommand
 from gitfourchette.nav import NavLocator
@@ -314,3 +315,154 @@ def testUserCommandHostileTokenSubstitution(tempDir, mainWindow, commandsScratch
     output = readTextFile(commandsScratchFile, wait=True, timeout=TIMEOUT).strip()
     assert output == hostileFileName
     assert not Path(f"{wd}/gotcha").exists()
+
+
+def testUserCommandAutoClosePrefixes():
+    commands = list(UserCommand.parseCommandBlock(textwrap.dedent("""\
+        echo plain
+        ? echo confirm
+        !echo immediate1
+        ! echo immediate2
+        !0 echo zero
+        !3 echo three1
+        !3echo three2
+        !10 echo ten
+          !5  echo indented
+        ?! echo both1
+        !? echo both2
+        ?!3 echo both3
+        !3? echo both4
+        ? !3 echo both5 # Title &5
+        !3 ? echo both6
+        echo !3 ? keep mid-command
+        !3 # bare prefix with comment only
+    """)))
+
+    expected = [
+        ("echo plain", False, None),
+        ("echo confirm", True, None),
+        ("echo immediate1", False, 0),
+        ("echo immediate2", False, 0),
+        ("echo zero", False, 0),
+        ("echo three1", False, 3),
+        ("echo three2", False, 3),
+        ("echo ten", False, 10),
+        ("echo indented", False, 5),
+        ("echo both1", True, 0),
+        ("echo both2", True, 0),
+        ("echo both3", True, 3),
+        ("echo both4", True, 3),
+        ("echo both5", True, 3),
+        ("echo both6", True, 3),
+        ("echo !3 ? keep mid-command", False, None),
+    ]
+
+    assert [(c.command, c.alwaysConfirm, c.autoCloseTimeout) for c in commands] == expected
+    assert commands[13].userTitle == "Title &5"
+    assert commands[13].menuTitle() == "Title &5\u2026"
+    assert commands[2].menuTitle().removesuffix("\u2026") == "echo immediate1"
+    assert commands[2].menuToolTip() == "echo immediate1"
+
+
+@pytest.mark.skipif(WINDOWS, reason="bash termcmd.sh test")
+def testUserCommandTerminalScriptAutoClose(tempDir, mainWindow):
+    wd = unpackRepo(tempDir)
+
+    scriptDefault = Path(ToolCommands.makeTerminalScript(wd, ["true"])).read_text("utf-8")
+    assert "_GF_AUTOCLOSE=-1\n" in scriptDefault
+    assert "_GF_TIMEOUTPROMPT='Press any key to continue in the shell'\n" in scriptDefault
+
+    scriptZero = Path(ToolCommands.makeTerminalScript(wd, ["true"], autoCloseTimeout=0)).read_text("utf-8")
+    assert "_GF_AUTOCLOSE=0\n" in scriptZero
+
+    scriptThree = Path(ToolCommands.makeTerminalScript(wd, ["true"], autoCloseTimeout=3)).read_text("utf-8")
+    assert "_GF_AUTOCLOSE=3\n" in scriptThree
+
+    shellStub = Path(tempDir.name) / "shell_stub.sh"
+    shellStub.write_text("#!/usr/bin/env bash\necho ENTERED_SHELL\n", "utf-8")
+    shellStub.chmod(0o755)
+    termcmdPath = Path(qTempDir()) / "termcmd.sh"
+
+    def runTermcmd(command: str, autoClose: int, stdinData: str | None = None):
+        launcher = Path(tempDir.name) / f"launch_{abs(hash((command, autoClose, stdinData))):x}.sh"
+        launcher.write_text(textwrap.dedent(f"""\
+            #!/usr/bin/env bash
+            _GF_COMMAND={shlex.quote(command)}
+            _GF_APPNAME='GitFourchette'
+            _GF_YKEY='y'
+            _GF_NKEY='n'
+            _GF_EXITMESSAGE='Command exited with code:'
+            _GF_KEYPROMPT='Continue in a shell? [Y/n]'
+            _GF_TIMEOUTPROMPT='Press any key to continue in the shell'
+            _GF_AUTOCLOSE={autoClose}
+            _GF_WORKDIR={shlex.quote(wd)}
+            _GF_TESTMODE=0
+            source {shlex.quote(str(termcmdPath))}
+        """), "utf-8")
+        launcher.chmod(0o755)
+        env = os.environ.copy()
+        env["SHELL"] = str(shellStub)
+        proc = subprocess.Popen(
+            ["bash", str(launcher)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env=env,
+        )
+        if stdinData is not None:
+            proc.stdin.write(stdinData)
+            proc.stdin.flush()
+        returncode = proc.wait(timeout=5)
+        proc.stdin.close()
+        output = proc.stdout.read()
+        proc.stdout.close()
+        return returncode, output
+
+    # ! (0s) with exit code 0: closes immediately without prompt or shell
+    rc, out = runTermcmd("true", 0)
+    assert rc == 0
+    assert "Continue in a shell?" not in out
+    assert "Press any key" not in out
+    assert "ENTERED_SHELL" not in out
+
+    # ! (0s) with exit code 1: falls back to "Continue in a shell?"
+    rc, out = runTermcmd("false", 0, "n")
+    assert "Continue in a shell?" in out
+    assert "ENTERED_SHELL" not in out
+    rc, out = runTermcmd("false", 0, "y")
+    assert "Continue in a shell?" in out
+    assert "ENTERED_SHELL" in out
+
+    # !1 (1s) with exit code 0 and no input: shows timed prompt and closes after timeout
+    rc, out = runTermcmd("true", 1)
+    assert rc == 0
+    assert "Press any key to continue in the shell" in out
+    assert "Continue in a shell?" not in out
+    assert "ENTERED_SHELL" not in out
+
+    # !1 (1s) with exit code 0 and a key press: enters shell
+    rc, out = runTermcmd("true", 1, "a")
+    assert rc == 0
+    assert "Press any key to continue in the shell" in out
+    assert "ENTERED_SHELL" in out
+
+    # !1 (1s) with exit code 0 and Enter: enters shell
+    rc, out = runTermcmd("true", 1, "\n")
+    assert rc == 0
+    assert "ENTERED_SHELL" in out
+
+    # !1 (1s) with exit code 0 and Esc: closes immediately without shell
+    rc, out = runTermcmd("true", 1, "\x1b")
+    assert rc == 0
+    assert "Press any key to continue in the shell" in out
+    assert "ENTERED_SHELL" not in out
+
+    # !1 (1s) with exit code 1: falls back to "Continue in a shell?"
+    rc, out = runTermcmd("false", 1, "n")
+    assert "Continue in a shell?" in out
+    assert "Press any key" not in out
+    assert "ENTERED_SHELL" not in out
+    rc, out = runTermcmd("false", 1, "y")
+    assert "Continue in a shell?" in out
+    assert "ENTERED_SHELL" in out
