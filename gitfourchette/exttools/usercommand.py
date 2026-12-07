@@ -33,9 +33,9 @@ class UserCommand:
     AlwaysConfirmPrefix = "?"
     AutoClosePrefix = "!"
     PrefixPattern = re.compile(
-        r"(?P<q1>\?)(?:\s*(?P<b1>!(?P<n1>\d*)))?"
+        rf"(?P<q1>{re.escape(AlwaysConfirmPrefix)})(?:\s*(?P<b1>{re.escape(AutoClosePrefix)}(?P<n1>\d*)))?"
         r"|"
-        r"(?P<b2>!(?P<n2>\d*))(?:\s*(?P<q2>\?))?"
+        rf"(?P<b2>{re.escape(AutoClosePrefix)}(?P<n2>\d*))(?:\s*(?P<q2>{re.escape(AlwaysConfirmPrefix)}))?"
     )
 
     class Token(enum.StrEnum):
