@@ -500,7 +500,7 @@ class RepoWidget(QWidget):
             return
 
         def run():
-            ToolProcess.startTerminal(self, self.workdir, compiledCommand)
+            ToolProcess.startTerminal(self, self.workdir, compiledCommand, autoCloseTimeout=command.autoCloseTimeout)
 
         if command.alwaysConfirm or settings.prefs.confirmCommands:
             if not command.userTitle:

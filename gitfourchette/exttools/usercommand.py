@@ -31,6 +31,12 @@ class UserCommand:
     AcceleratorPattern = re.compile(r"(?<![^&]&)&([^&])")
     SeparatorDash = "-"
     AlwaysConfirmPrefix = "?"
+    AutoClosePrefix = "!"
+    PrefixPattern = re.compile(
+        rf"(?P<q1>{re.escape(AlwaysConfirmPrefix)})(?:\s*(?P<b1>{re.escape(AutoClosePrefix)}(?P<n1>\d*)))?"
+        r"|"
+        rf"(?P<b2>{re.escape(AutoClosePrefix)}(?P<n2>\d*))(?:\s*(?P<q2>{re.escape(AlwaysConfirmPrefix)}))?"
+    )
 
     class Token(enum.StrEnum):
         Commit          = "$COMMIT"
@@ -57,6 +63,7 @@ class UserCommand:
     isSeparator: bool = False
     shortcut: str = ""
     alwaysConfirm: bool = False
+    autoCloseTimeout: int | None = None
 
     def menuTitle(self) -> str:
         if not self.userTitle:
@@ -217,6 +224,21 @@ class UserCommand:
         }
 
     @classmethod
+    def parsePrefixes(cls, command: str) -> tuple[str, bool, int | None]:
+        alwaysConfirm = False
+        autoCloseTimeout: int | None = None
+
+        match = cls.PrefixPattern.match(command)
+        if match:
+            alwaysConfirm = bool(match.group("q1") or match.group("q2"))
+            if match.group("b1") is not None or match.group("b2") is not None:
+                digits = match.group("n1") if match.group("b1") is not None else match.group("n2")
+                autoCloseTimeout = int(digits) if digits else 0
+            command = command[match.end():].lstrip()
+
+        return command, alwaysConfirm, autoCloseTimeout
+
+    @classmethod
     def parseCommandBlock(cls, commandBlock: str):
         for line in commandBlock.splitlines(keepends=False):
             split = line.split("#", 1)
@@ -236,10 +258,10 @@ class UserCommand:
                     yield UserCommand("", isSeparator=True)
                 continue
 
-            # Force confirmation prompt?
-            alwaysConfirm = command.startswith(cls.AlwaysConfirmPrefix)
-            if alwaysConfirm:
-                command = command.removeprefix(cls.AlwaysConfirmPrefix).strip()
+            # Parse command modifiers (?, !, !N)
+            command, alwaysConfirm, autoCloseTimeout = cls.parsePrefixes(command)
+            if not command:
+                continue
 
             # Find placeholder tokens
             tokens = ToolCommands.splitCommandTokens(command)
@@ -258,4 +280,5 @@ class UserCommand:
                 userTitle=comment,
                 placeholderTokens=placeholders,
                 shortcut=shortcut,
-                alwaysConfirm=alwaysConfirm)
+                alwaysConfirm=alwaysConfirm,
+                autoCloseTimeout=autoCloseTimeout)

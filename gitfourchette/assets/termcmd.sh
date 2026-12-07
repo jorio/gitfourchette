@@ -16,6 +16,23 @@ debrief()
     # In test mode, don't start a shell
     [ $_GF_TESTMODE -ne 0 ] && echo "TEST MODE: EXITING NOW." && exit $exitcode
 
+    autoclose=${_GF_AUTOCLOSE:--1}
+    if [ $exitcode -eq 0 ] && [ "$autoclose" -eq 0 ]; then
+        exit $exitcode
+    elif [ $exitcode -eq 0 ] && [ "$autoclose" -gt 0 ]; then
+        printf "\n"
+        for ((i = autoclose; i > 0; i--)); do
+            printf "\r%b %s %d\e[K " "$brand" "$_GF_TIMEOUTPROMPT" "$i"
+            if IFS='' read -t 1 -rn1 reply; then
+                [[ "$reply" == $'\033' ]] && exit $exitcode  # ESC closes immediately
+                printf "\n\n"
+                return
+            fi
+        done
+        printf "\r%b %s 0\e[K\n" "$brand" "$_GF_TIMEOUTPROMPT"
+        exit $exitcode
+    fi
+
     while true; do
       # Ask user whether to start a shell or exit
       printf "\n%b %s " "$brand" "$_GF_KEYPROMPT"
@@ -40,4 +57,4 @@ if [ -n "$_GF_COMMAND" ]; then
 fi
 
 # Drop into a shell
-exec ${SHELL:-/usr/bin/sh}
+exec "${SHELL:-/usr/bin/sh}"
