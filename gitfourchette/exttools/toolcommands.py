@@ -342,7 +342,7 @@ class ToolCommands:
         nKey = "n"
         exitMessage = _("Command exited with code:")
         keyPrompt = _("Continue in a shell?") + f" [{yKey.upper()}/{nKey}]"
-        timeoutPrompt = _("Press any key to continue in the shell")
+        timeoutPrompt = _("Press any key to continue in a shell...")
 
         script = textwrap.dedent(f"""\
             #!/usr/bin/env bash

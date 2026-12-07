@@ -369,7 +369,7 @@ def testUserCommandTerminalScriptAutoClose(tempDir, mainWindow):
 
     scriptDefault = Path(ToolCommands.makeTerminalScript(wd, ["true"])).read_text("utf-8")
     assert "_GF_AUTOCLOSE=-1\n" in scriptDefault
-    assert "_GF_TIMEOUTPROMPT='Press any key to continue in the shell'\n" in scriptDefault
+    assert "_GF_TIMEOUTPROMPT='Press any key to continue in a shell...'\n" in scriptDefault
 
     scriptZero = Path(ToolCommands.makeTerminalScript(wd, ["true"], autoCloseTimeout=0)).read_text("utf-8")
     assert "_GF_AUTOCLOSE=0\n" in scriptZero
@@ -418,17 +418,19 @@ def testUserCommandTerminalScriptAutoClose(tempDir, mainWindow):
     assert "Continue in a shell?" in out
     assert "ENTERED_SHELL" in out
 
-    # !2 (2s) with exit code 0 and no input: shows timed prompt and closes after timeout
+    # !2 (2s) with exit code 0 and no input: shows live countdown and closes after timeout
     rc, out = runTermcmd(["true"], 2)
     assert rc == 0
-    assert "Press any key to continue in the shell" in out
+    assert "Press any key to continue in a shell... 2" in out
+    assert "Press any key to continue in a shell... 1" in out
+    assert "Press any key to continue in a shell... 0" in out
     assert "Continue in a shell?" not in out
     assert "ENTERED_SHELL" not in out
 
     # !1 (1s) with exit code 0 and a key press: enters shell
     rc, out = runTermcmd(["true"], 1, "a")
     assert rc == 0
-    assert "Press any key to continue in the shell" in out
+    assert "Press any key to continue in a shell..." in out
     assert "ENTERED_SHELL" in out
 
     # !1 (1s) with exit code 0 and Enter: enters shell
@@ -439,7 +441,7 @@ def testUserCommandTerminalScriptAutoClose(tempDir, mainWindow):
     # !1 (1s) with exit code 0 and Esc: closes immediately without shell
     rc, out = runTermcmd(["true"], 1, "\x1b")
     assert rc == 0
-    assert "Press any key to continue in the shell" in out
+    assert "Press any key to continue in a shell..." in out
     assert "ENTERED_SHELL" not in out
 
     # !1 (1s) with exit code 1: falls back to "Continue in a shell?"
