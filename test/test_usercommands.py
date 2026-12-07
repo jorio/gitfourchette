@@ -5,8 +5,8 @@
 # -----------------------------------------------------------------------------
 
 import dataclasses
-import subprocess
 
+from gitfourchette.exttools import toolcommands
 from gitfourchette.exttools.usercommand import UserCommand
 from gitfourchette.nav import NavLocator
 from gitfourchette.sidebar.sidebarmodel import SidebarItem
@@ -364,7 +364,6 @@ def testUserCommandAutoClosePrefixes():
     assert commands[2].menuToolTip() == "echo immediate1"
 
 
-@pytest.mark.skipif(WINDOWS, reason="bash termcmd.sh test")
 def testUserCommandTerminalScriptAutoClose(tempDir, mainWindow):
     wd = unpackRepo(tempDir)
 
@@ -378,91 +377,76 @@ def testUserCommandTerminalScriptAutoClose(tempDir, mainWindow):
     scriptThree = Path(ToolCommands.makeTerminalScript(wd, ["true"], autoCloseTimeout=3)).read_text("utf-8")
     assert "_GF_AUTOCLOSE=3\n" in scriptThree
 
+    bash = os.environ.get("TESTWINDOWSBASH", "TESTWINDOWSBASH_was_not_set") if WINDOWS else "bash"
     shellStub = Path(tempDir.name) / "shell_stub.sh"
     shellStub.write_text("#!/usr/bin/env bash\necho ENTERED_SHELL\n", "utf-8")
     shellStub.chmod(0o755)
-    termcmdPath = Path(qTempDir()) / "termcmd.sh"
 
-    def runTermcmd(command: str, autoClose: int, stdinData: str | None = None):
-        launcher = Path(tempDir.name) / f"launch_{abs(hash((command, autoClose, stdinData))):x}.sh"
-        launcher.write_text(textwrap.dedent(f"""\
-            #!/usr/bin/env bash
-            _GF_COMMAND={shlex.quote(command)}
-            _GF_APPNAME='GitFourchette'
-            _GF_YKEY='y'
-            _GF_NKEY='n'
-            _GF_EXITMESSAGE='Command exited with code:'
-            _GF_KEYPROMPT='Continue in a shell? [Y/n]'
-            _GF_TIMEOUTPROMPT='Press any key to continue in the shell'
-            _GF_AUTOCLOSE={autoClose}
-            _GF_WORKDIR={shlex.quote(wd)}
-            _GF_TESTMODE=0
-            source {shlex.quote(str(termcmdPath))}
-        """), "utf-8")
-        launcher.chmod(0o755)
-        env = os.environ.copy()
-        env["SHELL"] = str(shellStub)
-        proc = subprocess.Popen(
-            ["bash", str(launcher)],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            env=env,
-        )
+    def runTermcmd(commandTokens: list[str], autoClose: int, stdinData: str | None = None):
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(toolcommands, "APP_TESTMODE", False)
+            launcherPath = ToolCommands.makeTerminalScript(wd, commandTokens, autoCloseTimeout=autoClose)
+        if WINDOWS:
+            launcherPath = Path(launcherPath).as_posix()
+
+        proc = QProcess()
+        proc.setProgram(bash)
+        proc.setArguments([launcherPath])
+        proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        ToolCommands.setQProcessEnvironment(proc, {"SHELL": shellStub.as_posix()})
+        proc.start()
+        assert proc.waitForStarted(TIMEOUT)
         if stdinData is not None:
-            proc.stdin.write(stdinData)
-            proc.stdin.flush()
-        returncode = proc.wait(timeout=5)
-        proc.stdin.close()
-        output = proc.stdout.read()
-        proc.stdout.close()
-        return returncode, output
+            proc.write(stdinData.encode("utf-8"))
+            assert proc.waitForBytesWritten(TIMEOUT)
+        assert proc.waitForFinished(TIMEOUT)
+        output = proc.readAll().data().decode("utf-8", errors="replace")
+        return proc.exitCode(), output
 
     # ! (0s) with exit code 0: closes immediately without prompt or shell
-    rc, out = runTermcmd("true", 0)
+    rc, out = runTermcmd(["true"], 0)
     assert rc == 0
     assert "Continue in a shell?" not in out
     assert "Press any key" not in out
     assert "ENTERED_SHELL" not in out
 
     # ! (0s) with exit code 1: falls back to "Continue in a shell?"
-    rc, out = runTermcmd("false", 0, "n")
+    rc, out = runTermcmd(["false"], 0, "n")
     assert "Continue in a shell?" in out
     assert "ENTERED_SHELL" not in out
-    rc, out = runTermcmd("false", 0, "y")
+    rc, out = runTermcmd(["false"], 0, "y")
     assert "Continue in a shell?" in out
     assert "ENTERED_SHELL" in out
 
-    # !1 (1s) with exit code 0 and no input: shows timed prompt and closes after timeout
-    rc, out = runTermcmd("true", 1)
+    # !2 (2s) with exit code 0 and no input: shows timed prompt and closes after timeout
+    rc, out = runTermcmd(["true"], 2)
     assert rc == 0
     assert "Press any key to continue in the shell" in out
     assert "Continue in a shell?" not in out
     assert "ENTERED_SHELL" not in out
 
     # !1 (1s) with exit code 0 and a key press: enters shell
-    rc, out = runTermcmd("true", 1, "a")
+    rc, out = runTermcmd(["true"], 1, "a")
     assert rc == 0
     assert "Press any key to continue in the shell" in out
     assert "ENTERED_SHELL" in out
 
     # !1 (1s) with exit code 0 and Enter: enters shell
-    rc, out = runTermcmd("true", 1, "\n")
+    rc, out = runTermcmd(["true"], 1, "\n")
     assert rc == 0
     assert "ENTERED_SHELL" in out
 
     # !1 (1s) with exit code 0 and Esc: closes immediately without shell
-    rc, out = runTermcmd("true", 1, "\x1b")
+    rc, out = runTermcmd(["true"], 1, "\x1b")
     assert rc == 0
     assert "Press any key to continue in the shell" in out
     assert "ENTERED_SHELL" not in out
 
     # !1 (1s) with exit code 1: falls back to "Continue in a shell?"
-    rc, out = runTermcmd("false", 1, "n")
+    rc, out = runTermcmd(["false"], 1, "n")
     assert "Continue in a shell?" in out
     assert "Press any key" not in out
     assert "ENTERED_SHELL" not in out
-    rc, out = runTermcmd("false", 1, "y")
+    rc, out = runTermcmd(["false"], 1, "y")
     assert "Continue in a shell?" in out
     assert "ENTERED_SHELL" in out
