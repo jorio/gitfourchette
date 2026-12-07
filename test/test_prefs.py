@@ -130,13 +130,17 @@ def testPrefsLanguageControl(tempDir, mainWindow):
 
     # Change font setting, and accept
     dlg = GFApplication.instance().openPrefsDialog("language")
-    comboBox: QComboBox = dlg.findChild(QWidget, "prefctl_language")
+    comboBox = dlg.findChild(QComboBox, "prefctl_language")
     qcbSetIndex(comboBox, "fran.ais")
     dlg.accept()
 
     assert settings.prefs.language == "fr"
     assert QLocale().language() == QLocale.Language.French
     acceptQMessageBox(mainWindow, "application des pr.f.rences")
+
+    # Restore English before teardown
+    GFApplication.applyPrefs(language="")
+    acceptQMessageBox(mainWindow, "apply settings")
 
 
 def testPrefsRecreateDiffDocument(tempDir, mainWindow):

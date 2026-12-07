@@ -644,6 +644,9 @@ def testFake3WayMerge(tempDir, mainWindow):
     assert "merge complete!" == readTextFile(mergedPath).strip()
     assert readFile(fakeAncestorPath) == readFile(rw.repo.in_workdir("bye.txt"))
 
+    # Destroy MergeDriver before teardown
+    cv.ui.discardMergeButton.click()
+
 
 def testMergeToolInBackground(tempDir, mainWindow):
     scratchPath = f"{tempDir.name}/external editor scratch file.txt"

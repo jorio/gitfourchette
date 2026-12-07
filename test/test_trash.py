@@ -135,7 +135,7 @@ def testClearTrash(mainWindow):
 
     trashInstance.refreshFiles()
     assert trashInstance.count() == 0
-    assert not list(trashInstance.trashDir.iterdir())
+    assert not trashInstance.trashDir.exists()
 
 
 def testOpenTrashFolder(mainWindow):

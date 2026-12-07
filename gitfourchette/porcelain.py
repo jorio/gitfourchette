@@ -393,21 +393,31 @@ class GitConfigHelper:
         return str(path / filename)
 
     @staticmethod
-    def ensure_file(level: GitConfigLevel = GitConfigLevel.GLOBAL) -> GitConfig:
+    def ensure_file(
+            level: GitConfigLevel = GitConfigLevel.GLOBAL,
+            clear: bool = False,
+    ) -> GitConfig:
         try:
             if level == GitConfigLevel.GLOBAL:
-                return GitConfig.get_global_config()
+                config =  GitConfig.get_global_config()
             elif level == GitConfigLevel.SYSTEM:
-                return GitConfig.get_system_config()
+                config = GitConfig.get_system_config()
             elif level == GitConfigLevel.XDG:
-                return GitConfig.get_xdg_config()
+                config = GitConfig.get_xdg_config()
             else:
                 raise NotImplementedError("ensure_git_config_file: unsupported level")
+
         except OSError:
             # Last resort, create file
             path = GitConfigHelper.path_for_level(level, missing_dir_ok=True)
             _Path(path).parent.mkdir(parents=True, exist_ok=True)
             return GitConfig(path)
+
+        if clear:
+            for key in list(config):
+                del config[key.name]
+
+        return config
 
     @classmethod
     def get_default_value(cls, key: str | tuple) -> str:

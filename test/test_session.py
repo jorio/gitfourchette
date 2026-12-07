@@ -167,6 +167,9 @@ def testDonatePrompt(mainWindow, monkeypatch):
         settings.prefs.donatePrompt = now - 1
         settings.prefs.write(True)
 
+    assert daysToNextPrompt() < 0
+    assert settings.history.startups == 1
+
     # Launch many sessions in the same day - Donate prompt mustn't show up
     for _dummy in range(minStartups):
         # Don't schedule the prompt before hitting 10 launches
@@ -234,11 +237,12 @@ def testWhatsNewNotificationAfterUpgrade(mainWindow):
         settings.prefs.setDirty()
 
     def setPreviousVersion(version="1.10.0"):
-        pathStr = settings.history._getFullPath(False)
-        assert pathStr
-        path = Path(pathStr)
-        jsonObj = json.loads(path.read_text(encoding="utf-8"))
-        assert jsonObj["_version"] == APP_VERSION
+        path = settings.history._getFullPath(forWriting=True)
+        if path.exists():
+            jsonObj = json.loads(path.read_text(encoding="utf-8"))
+            assert jsonObj["_version"] == APP_VERSION
+        else:
+            jsonObj = {}
         jsonObj["_version"] = version
         path.write_text(json.dumps(jsonObj), encoding="utf-8")
 

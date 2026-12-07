@@ -114,7 +114,7 @@ def setUpTestGitConfig(path: str):
         })
 
     setUpGitConfigSearchPaths(path)
-    globalGitConfig = GitConfigHelper.ensure_file(GitConfigLevel.GLOBAL)
+    globalGitConfig = GitConfigHelper.ensure_file(GitConfigLevel.GLOBAL, clear=True)
     for k, v in config.items():
         globalGitConfig[k] = v
 
@@ -193,41 +193,115 @@ def tempDir(request: pytest.FixtureRequest) -> Iterator[tempfile.TemporaryDirect
     td.cleanup()
 
 
-@pytest.fixture
-def mainWindow(request, qtbot: QtBot, caplog: pytest.LogCaptureFixture) -> Iterator[MainWindow]:
-    from gitfourchette import qt, trash
+@pytest.fixture(scope="session")
+def _recyclableMainWindowSession(qapp) -> Iterator[MainWindow]:
     from gitfourchette.appconsts import APP_TESTMODE
-    from .util import releaseRepoHandles, waitUntilTrue
+    from .util import waitUntilTrue
 
     # Turn on test mode: Prevent loading/saving prefs; disable multithreaded work queue
     assert APP_TESTMODE
 
-    failCount = request.session.testsfailed
-
-    # Prepare app instance
     app = GFApplication.instance()
-    app.beginSession(bootUi=False)
 
     # Prepare test git config
     maskedGitConfigPath = Path(app.tempDir.path(), "MaskedGitConfig")
     setUpTestGitConfig(str(maskedGitConfigPath))
 
-    # Make sure no modifier keys were leaked from a previous test
-    assert app.keyboardModifiers() == qt.Qt.KeyboardModifier.NoModifier
-
-    # Clear the clipboard so all tests can assume a fresh clipboard
-    clipboardBackup = app.clipboard().text()
-    app.clipboard().setText("")  # Note: Wayland blocks QClipboard.clear()
-    assert not app.clipboard().text()
+    # Prepare app instance
+    app.beginSession(bootUi=False)
 
     # Boot the UI
     assert app.mainWindow is None
     app.bootUi()
-
-    # Run the test...
-    assert app.mainWindow is not None  # help out code analysis a bit
     waitUntilTrue(app.mainWindow.isActiveWindow)  # for non-offscreen tests
+
+    # --------------------------------------------------------------------------
+    # Test session start
+
     yield app.mainWindow
+
+    # --------------------------------------------------------------------------
+    # Test session teardown
+
+    assert app.mainWindow is not None, "mainWindow vanished after the session"
+
+    # Kill the main window
+    app.mainWindow.close()
+    app.mainWindow.deleteLater()
+    waitUntilTrue(lambda: not app.mainWindow)
+
+    # Clean up the app without destroying it completely.
+    # This will reset the temp settings folder.
+    app.endSession()
+
+
+@pytest.fixture
+def mainWindow(_recyclableMainWindowSession, request, qtbot: QtBot, caplog: pytest.LogCaptureFixture) -> Iterator[MainWindow]:
+    from .util import releaseRepoHandles, waitUntilTrue, tryHideToolTip
+    from gitfourchette import qt, settings, trash
+
+    app = GFApplication.instance()
+    failCount = request.session.testsfailed
+
+    # Set up masked config
+    maskedGitConfigPath = Path(app.tempDir.path(), "MaskedGitConfig")
+    setUpTestGitConfig(str(maskedGitConfigPath))
+
+    # Back up clipboard
+    clipboardBackup = app.clipboard().text()
+    app.clipboard().setText("")  # Note: Wayland blocks QClipboard.clear()
+    assert not app.clipboard().text()
+
+    # Make sure no modifier keys were leaked from a previous test
+    assert app.keyboardModifiers() == qt.Qt.KeyboardModifier.NoModifier
+
+    # Activate window
+    app.mainWindow.activateWindow()
+    waitUntilTrue(app.mainWindow.isActiveWindow)  # for non-offscreen tests
+
+    # Back up window size
+    currentSize = app.mainWindow.size()
+
+    # --------------------------------------------------------------------------
+    # Test
+
+    yield app.mainWindow
+
+    # --------------------------------------------------------------------------
+    # Teardown
+
+    assert app.mainWindow is not None, "mainWindow vanished after the test"
+
+    # Don't leak tabs
+    app.mainWindow.closeAllTabs()
+
+    # Don't leak window size
+    if currentSize != app.mainWindow.size():
+        app.mainWindow.resize(currentSize)
+
+    # Don't leak clipboard
+    app.clipboard().setText(clipboardBackup)
+
+    # Don't leak any modifier keys
+    for keyName in ["Shift", "Control", "Alt", "Meta"]:
+        qt.QTest.keyRelease(app.mainWindow, getattr(qt.Qt.Key, f"Key_{keyName}"))
+    assert app.keyboardModifiers() == qt.Qt.KeyboardModifier.NoModifier
+
+    # Don't leak tooltips
+    waitUntilTrue(tryHideToolTip)
+
+    # Don't leak trash files
+    trash.Trash.instance().clear()
+
+    # Don't leak prefs
+    settings.history.reset()
+    settings.history.startups = 1
+    settings.history.setDirty()
+    if settings.prefs != (cleanPrefs := settings.Prefs()):
+        changedPrefs = {k: cleanPrefs.__dict__[k] for k, v in settings.prefs.__dict__.items()
+                        if not k.startswith("_") and v != cleanPrefs.__dict__[k]}
+        settings.prefs.reset()
+        GFApplication.instance().applyPrefs(**changedPrefs)
 
     testFailed = request.session.testsfailed > failCount
 
@@ -239,20 +313,6 @@ def mainWindow(request, qtbot: QtBot, caplog: pytest.LogCaptureFixture) -> Itera
         # Also give Windows a breather to wrap up closed dialogs, etc.
         qt.QTest.qWait(0)
 
-    assert app.mainWindow is not None, "mainWindow vanished after the test"
-
-    # Restore the clipboard
-    app.clipboard().setText(clipboardBackup)
-
-    # Don't leak any modifier keys to the next test
-    for keyName in ["Shift", "Control", "Alt", "Meta"]:
-        qt.QTest.keyRelease(app.mainWindow, getattr(qt.Qt.Key, f"Key_{keyName}"))
-    assert app.keyboardModifiers() == qt.Qt.KeyboardModifier.NoModifier
-
-    # Don't leak tooltips
-    qt.QToolTip.hideText()
-    waitUntilTrue(lambda: not qt.QToolTip.isVisible())
-
     # Purge leaked windows (that includes unclosed modal dialogs)
     leakedWindows = []
     for window in app.topLevelWindows():
@@ -261,10 +321,6 @@ def mainWindow(request, qtbot: QtBot, caplog: pytest.LogCaptureFixture) -> Itera
             window.close()
             window.deleteLater()
     window = None  # don't hamper GC
-
-    # Kill the main window
-    app.mainWindow.close()
-    app.mainWindow.deleteLater()
 
     # Drop exceptions kept after the test: their frames reference repos, whose
     # pack files Windows won't let us delete while pygit2 still has them open
@@ -276,24 +332,14 @@ def mainWindow(request, qtbot: QtBot, caplog: pytest.LogCaptureFixture) -> Itera
     if qt.WINDOWS:
         releaseRepoHandles()
 
-    # Wait for main window to die
-    waitUntilTrue(lambda: not app.mainWindow)
-
-    # Clear temp trash after this test
-    trash.Trash.instance().clear()
-
-    # Clean up the app without destroying it completely.
-    # This will reset the temp settings folder.
-    app.endSession()
-
     # Fail a successful test if it leaked a window or a merge
     if not testFailed:
         if leakedWindows:
-            pytest.fail(f"Unit test has leaked {len(leakedWindows)} windows: {'; '.join(leakedWindows)}")
+            pytest.fail(f"Test leaked {len(leakedWindows)} windows: {'; '.join(leakedWindows)}")
 
         from gitfourchette.exttools.mergedriver import MergeDriver
         if MergeDriver._ongoingMerges:
-            pytest.fail(f"Unit test has leaked {len(MergeDriver._ongoingMerges)} MergeDriver objects")
+            pytest.fail(f"Test leaked {len(MergeDriver._ongoingMerges)} MergeDrivers")
 
 
 @pytest.fixture(params=["light", "dark"])
