@@ -655,9 +655,9 @@ def _userCommandsGuide() -> str:
         UserCommand.AlwaysConfirmPrefix: _("Always ask for confirmation before running the command"),
         UserCommand.AutoClosePrefix: _("Close the terminal immediately when the command succeeds"),
         f"{UserCommand.AutoClosePrefix}<i>N</i>": _(
-            "Wait <i>N</i> seconds before closing the terminal when the command succeeds "
-            "(press any key to stay in the shell; e.g. {0})",
-            f"<tt>{UserCommand.AutoClosePrefix}3</tt>"),
+            "Wait {0} seconds (e.g. {1}) before closing the terminal when the command succeeds. "
+            "Press any key to stay in the shell.",
+            "<i>N</i>", f"<tt>{UserCommand.AutoClosePrefix}3</tt>"),
     })
     markup += paragraphs(linkify(_("For advanced usage tips, please visit [the user’s guide]."
                                    ), _userCommandsGuideUrl))
