@@ -329,6 +329,7 @@ def mainWindow(_recyclableMainWindowSession, request, qtbot: QtBot, caplog: pyte
         for record in caplog.get_records(when):
             record.exc_info = None  # the formatted traceback stays in record.exc_text
 
+    app.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
     if qt.WINDOWS:
         releaseRepoHandles()
 
