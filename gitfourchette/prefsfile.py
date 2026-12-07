@@ -5,7 +5,6 @@
 # -----------------------------------------------------------------------------
 
 import dataclasses
-import os
 from pathlib import Path
 from typing import ClassVar
 
@@ -29,23 +28,23 @@ class PrefsFile:
     def getParentDir(self) -> str:
         return QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
 
-    def _getFullPath(self, forWriting: bool) -> str:
+    def _getFullPath(self, forWriting: bool) -> Path:
         assert self._filename != "", "you must override _filename"
 
         prefsDir = self.getParentDir()
+        prefsDirPath = Path(prefsDir)
+        fullPath = prefsDirPath / self._filename
         if not prefsDir:
-            return ""
+            raise FileNotFoundError("prefs dir not set")
 
         if forWriting:
-            if self._allowMakeDirs or False:
-                os.makedirs(prefsDir, exist_ok=True)
-            elif not os.path.isdir(prefsDir):
-                return ""
-
-        fullPath = os.path.join(prefsDir, self._filename)
-
-        if not forWriting and not os.path.isfile(fullPath):
-            return ""
+            if self._allowMakeDirs:
+                prefsDirPath.mkdir(parents=True, exist_ok=True)
+            elif not prefsDirPath.is_dir():
+                raise FileNotFoundError(f"prefs dir does not exist for writing: {prefsDirPath}")
+        else:
+            if not fullPath.is_file():
+                raise FileNotFoundError(f"prefs file does not exist for reading: {fullPath}")
 
         return fullPath
 
@@ -68,9 +67,10 @@ class PrefsFile:
         assert dataclasses.is_dataclass(self)
 
         # Prepare the path
-        prefsPath = self._getFullPath(forWriting=True)
-        if not prefsPath:
-            logger.warning("Couldn't get path for writing")
+        try:
+            prefsPath = self._getFullPath(forWriting=True)
+        except FileNotFoundError as ex:
+            logger.warning(f"Couldn't get path for writing: {ex}")
             return ""
 
         # Serialize the dataclass
@@ -79,25 +79,27 @@ class PrefsFile:
         # If the filtered object comes out empty (all defaults)
         # avoid cluttering the directory - don't write out an empty object
         if not jsonText:
-            if not self._getFullPath(forWriting=False):
+            try:
+                self._getFullPath(forWriting=False)
+                logger.debug("Deleting prefs file because we want defaults")
+                prefsPath.unlink()
+            except FileNotFoundError:
                 # File doesn't exist - don't write out an empty object
                 logger.debug("Not writing empty object")
-            else:
-                logger.debug("Deleting prefs file because we want defaults")
-                os.unlink(prefsPath)
             return ""
 
         # Dump the object to disk
-        Path(prefsPath).write_text(jsonText, encoding="utf-8")
+        prefsPath.write_text(jsonText, encoding="utf-8")
         self._dirty = False
 
         logger.info(f"Wrote {prefsPath}")
-        return prefsPath
+        return str(prefsPath)
 
     def load(self) -> bool:
-        prefsPath = self._getFullPath(forWriting=False)
-        if not prefsPath:  # couldn't be found
-            return False
+        try:
+            prefsPath = self._getFullPath(forWriting=False)
+        except FileNotFoundError:
+            return False  # couldn't be found
 
         # Read JSON blob
         jsonText = Path(prefsPath).read_text(encoding="utf-8")
