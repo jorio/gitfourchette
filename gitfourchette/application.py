@@ -88,8 +88,10 @@ class GFApplication(QApplication):
         self.cachedStyleInfo = None
 
         # Show an error dialog in case of unhandled exceptions.
-        # Note that debuggers may override the exception hook.
-        self.injectExceptHook()
+        # Allow interrupting the application with Ctrl+C.
+        if not APP_TESTMODE:
+            self.installExceptHook()
+            self.installSigintHandler()
 
         # Don't use app.setOrganizationName because it changes QStandardPaths.
         self.setApplicationName(APP_SYSTEM_NAME)  # used by QStandardPaths
@@ -147,8 +149,6 @@ class GFApplication(QApplication):
 
         self.createTempDir()
 
-        self.installSigintHandler()
-
         # ---------------------------------------------------------------------
         # End of barebones initialization
         if barebones:
@@ -204,9 +204,12 @@ class GFApplication(QApplication):
         self.tempDir = QTemporaryDir(tempDirTemplate)
         self.tempDir.setAutoRemove(True)
 
-    def injectExceptHook(self):
-        # Show an error dialog in case of unhandled exceptions.
-        # Note that debuggers may override the exception hook.
+    def installExceptHook(self):
+        """
+        Show an error dialog in case of unhandled exceptions.
+        Note that debuggers may override the exception hook.
+        Avoid in test mode (may prevent interrupting the test suite).
+        """
         sys.excepthook = self.customExceptHook
 
     @staticmethod
@@ -218,6 +221,12 @@ class GFApplication(QApplication):
         excMessageBox(value, printExc=False)
 
     def installSigintHandler(self):
+        """
+        Allow interrupting the application via Ctrl+C. Don't call this in test
+        mode, otherwise this may prevent interrupting the test suite.
+        """
+        assert not APP_TESTMODE
+
         import signal
         signal.signal(signal.SIGINT, self.onSigint)
 

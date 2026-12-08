@@ -11,8 +11,6 @@ import subprocess
 import sys
 from contextlib import suppress
 
-from pytestqt.qtbot import QtBot
-
 from gitfourchette import settings
 from gitfourchette.exttools.toolpresets import ToolPresets
 from gitfourchette.forms.aboutdialog import AboutDialog
@@ -72,7 +70,7 @@ def testDisplayAllNestedUntrackedFiles(tempDir, mainWindow):
 
 
 @pytest.mark.skipif(WINDOWS, reason="Windows blocks external processes from touching the repo while we have a handle on it")
-def testUnloadRepoWhenFolderGoesMissing(tempDir, mainWindow, qtbot: QtBot):
+def testUnloadRepoWhenFolderGoesMissing(tempDir, mainWindow):
     wd = unpackRepo(tempDir)
     rw = mainWindow.openRepo(wd)
 
@@ -96,13 +94,8 @@ def testUnloadRepoWhenFolderGoesMissing(tempDir, mainWindow, qtbot: QtBot):
     assert not os.path.isfile(f"{wd}/.git/{APP_SYSTEM_NAME}.json")
 
     # Try to reload - this causes a GitError.
-    # Normally, RepoTaskRunner re-raises the exception, causing qtbot to fail the unit test.
-    # In this specific case, don't let qtbot fail the test because of it.
-    with qtbot.captureExceptions() as uncaughtExceptions:
-        stub.ui.promptLoadButton.click()
-        assert len(uncaughtExceptions) == 1
-        assert "repository not found" in str(uncaughtExceptions[0]).lower()
-        rejectQMessageBox(mainWindow, "repository not found")
+    stub.ui.promptLoadButton.click()
+    rejectQMessageBox(mainWindow, "repository not found")
     assert stub.ui.promptPage.isVisible()  # RepoStub still visible
 
     # Move back then try to reload

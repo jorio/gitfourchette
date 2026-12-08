@@ -378,7 +378,7 @@ class RepoWidget(QWidget):
         try:
             self.prepareForDeletion()
         except Exception as exc:  # pragma: no cover
-            excMessageBox(exc, abortUnitTest=True)
+            excMessageBox(exc)
         return super().closeEvent(event)
 
     def showEvent(self, event: QShowEvent):

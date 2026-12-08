@@ -29,7 +29,6 @@ def excMessageBox(
         printExc=True,
         showExcSummary=True,
         icon: MessageBoxIconName = 'critical',
-        abortUnitTest=True,
 ):
     try:
         if exc.__class__.__name__ == 'NoRepoWidgetError':
@@ -112,9 +111,6 @@ def excMessageBox(
         sys.stderr.write("excMessageBox failed!!!\n")
         sys.stderr.write("*********************************************\n")
         traceback.print_exception(excMessageBoxError)
-
-    if APP_TESTMODE and abortUnitTest:
-        raise exc
 
 
 def _popExcMessageBoxQueue(result=QMessageBox.StandardButton.Ok):
