@@ -312,7 +312,7 @@ if APP_VERBOSEDEL:
 def _patchMacAppBundleEnvironment():
     envProcess = QProcess(None)
     envProcess.setProgram("/bin/zsh")
-    envProcess.setArguments(["-ilc", "env -0"])
+    envProcess.setArguments(["-lc", "env -0"])
     envProcess.setProcessChannelMode(QProcess.ProcessChannelMode.ForwardedErrorChannel)
     envProcess.start()
     didFinish = envProcess.waitForFinished()

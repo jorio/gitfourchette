@@ -101,7 +101,7 @@ def testUncaughtExceptionHook(tempDir, mainWindow):
         # This is safer than @pytest.mark.qt_no_exception_capture,
         # because it can crash when running tests in parallel!
         if reinjectHook:
-            GFApplication.instance().injectExceptHook()
+            GFApplication.instance().installExceptHook()
 
         def raiseOne():
             raise ValueError("we hebben een serieus probleem" + ("!" * 500))
