@@ -481,7 +481,7 @@ def testOpenRevisionsInExternalEditor(tempDir, mainWindow):
 
     # New revision
     triggerContextMenuAction(rw.committedFiles.viewport(), r"open.+in editor.py/before.+commit")
-    acceptQMessageBox(mainWindow, "file did.?n.t exist")
+    acceptQMessageBox(rw, "file did.?n.t exist")
 
     # Old revision
     triggerContextMenuAction(rw.committedFiles.viewport(), r"open.+in editor.py/as of.+commit")
@@ -798,8 +798,7 @@ def testFileListSpecialClickActions(tempDir, mainWindow, click, action, monkeypa
     scratchPath = f"{tempDir.name}/external diff tool scratch file.txt"
     editorCommand = getShimCommand("editor.py", scratchPath, "$L", "$R")
 
-    GFApplication.applyPrefs(externalDiff=editorCommand)
-    GFApplication.applyPrefs(**{f"{click}ClickFileList": action})
+    GFApplication.applyPrefs(externalDiff=editorCommand, **{f"{click}ClickFileList": action})
 
     wd = unpackRepo(tempDir)
     reposcenario.fileWithStagedAndUnstagedChanges(wd)
@@ -825,6 +824,8 @@ def testFileListSpecialClickActions(tempDir, mainWindow, click, action, monkeypa
         paths = readTextFile(scratchPath, wait=True).strip().splitlines()
         assert paths[0].endswith("[HEAD]a1@c9ed7bf.txt")
         assert paths[1].endswith("[STAGED]a1.txt")
+        Path(paths[0]).unlink()
+        Path(paths[1]).unlink()
     elif action == FileListClick.Folder:
         fromDesktopServices, path = getPath()
         if fromDesktopServices:

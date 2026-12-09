@@ -409,7 +409,6 @@ class RepoWidget(QWidget):
         # GC help
 
         # Detangle cross-references to help out garbage collector
-        self.diffView.gutter = None
         self.sidebar.repoWidget = None
         self.graphView.repoWidget = None
         for searchBar in self.findChildren(SearchBar):  # Help collect FileLists, GraphView, DiffView

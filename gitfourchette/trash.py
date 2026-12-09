@@ -181,3 +181,7 @@ class Trash:
 
     def clear(self):
         self.makeRoom(0)
+        try:
+            self.trashDir.rmdir()
+        except OSError:
+            pass

@@ -201,7 +201,7 @@ def testUserCommandTokens(tempDir, mainWindow, commandsScratchFile, params):
     action.trigger()
     acceptQMessageBox(rw, "do you want to run.+in a terminal.+shim.+")
 
-    output = readTextFile(commandsScratchFile, wait=True).strip()
+    output = readTextFile(commandsScratchFile, wait=True, unlink=True).strip()
 
     if WINDOWS and any(x in params.menuName for x in (" dir", " path")):
         output = output.replace("\\", "/")
@@ -248,7 +248,7 @@ def testUserCommandWithoutConfirmation(tempDir, mainWindow, commandsScratchFile)
     QTest.qWait(0)
 
     triggerMenuAction(mainWindow.menuBar(), "commands/hello world")
-    output = readTextFile(commandsScratchFile, wait=True, timeout=TIMEOUT).strip()
+    output = readTextFile(commandsScratchFile, wait=True, unlink=True, timeout=TIMEOUT).strip()
     assert re.search(r"hello world", output)
 
 
@@ -278,7 +278,7 @@ def testUserCommandAcceleratorKeys(tempDir, mainWindow, commandsScratchFile):
 
     acceptQMessageBox(mainWindow, "do you want to run")
 
-    output = readTextFile(commandsScratchFile, wait=True, timeout=TIMEOUT).strip()
+    output = readTextFile(commandsScratchFile, wait=True, unlink=True, timeout=TIMEOUT).strip()
     assert re.search(locHead.hash7, output)
 
 
@@ -290,8 +290,7 @@ def testUserCommandLeaderKeyShortcuts(tempDir, mainWindow, commandsScratchFile):
     QTest.keySequence(mainWindow, "Ctrl+K, D")
     acceptQMessageBox(mainWindow, "do you want to run")
 
-    readTextFile(commandsScratchFile, wait=True, timeout=TIMEOUT)
-    output = readTextFile(commandsScratchFile).strip()
+    output = readTextFile(commandsScratchFile, wait=True, unlink=True, timeout=TIMEOUT)
     assert re.search(locHead.hash7, output)
 
 
@@ -311,6 +310,6 @@ def testUserCommandHostileTokenSubstitution(tempDir, mainWindow, commandsScratch
     triggerMenuAction(mainWindow.menuBar(), "commands/file path")
     acceptQMessageBox(mainWindow, "do you want to run")
 
-    output = readTextFile(commandsScratchFile, wait=True, timeout=TIMEOUT).strip()
+    output = readTextFile(commandsScratchFile, wait=True, unlink=True, timeout=TIMEOUT).strip()
     assert output == hostileFileName
     assert not Path(f"{wd}/gotcha").exists()
