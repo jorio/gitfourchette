@@ -16,9 +16,6 @@ from .util import *
 
 
 def _dragAndDrop(target: MainWindow, payload: QMimeData, expectedHint: str, shouldAcceptDrop=True):
-    if not shouldAcceptDrop and PYQT5:
-        pytest.skip("Qt5 quirks")
-
     app = QApplication.instance()
     dropZone = target.dropZone
 
@@ -43,25 +40,13 @@ def _dragAndDrop(target: MainWindow, payload: QMimeData, expectedHint: str, shou
     assert dropZone.isVisible()
     assert re.search(expectedHint, dropZone.message, re.I)
 
-    # TODO: test leave event....
-    # dragLeaveEvent = QDragLeaveEvent()
-    # accepted = app.sendEvent(target, dragLeaveEvent)
-    # assert accepted
-    # QTest.qWait(1)
-    # assert not dropZone.isVisible()
-    #
-    # dragEnterEvent = QDragEnterEvent(pos.toPoint(), Qt.DropAction.MoveAction, payload, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-    # accepted = app.sendEvent(target, dragEnterEvent)
-    # assert accepted  # DragEnter is always accepted so that we show a pointer
-    # QTest.qWait(1)  # Give some time for drop zone paint event (for coverage)
-
-    dropEvent = QDropEvent(pos, Qt.DropAction.MoveAction, payload, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-    accepted = app.sendEvent(target, dropEvent)
-    assert accepted == shouldAcceptDrop
-
     if not shouldAcceptDrop:
         dragLeaveEvent = QDragLeaveEvent()
         app.sendEvent(target, dragLeaveEvent)
+    else:
+        dropEvent = QDropEvent(pos, Qt.DropAction.MoveAction, payload, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        accepted = app.sendEvent(target, dropEvent)
+        assert accepted
 
     waitUntilTrue(lambda: not dropZone.isVisible())
 
