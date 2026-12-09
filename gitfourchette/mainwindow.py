@@ -176,14 +176,20 @@ class MainWindow(QMainWindow):
             if action == DropAction.Deny and not data:
                 event.setAccepted(False)
                 return
-            self.dropZone.install(action, data)
+
             if action == DropAction.Deny:
                 event.setDropAction(Qt.DropAction.IgnoreAction)  # 'nope' cursor on KDE
+                # MUST accept, or Qt5/old Qt6 won't send DragLeaveEvent and DropZone will linger.
+                event.accept()
             else:
                 event.acceptProposedAction()
+
+            self.dropZone.install(action, data)
+
         except Exception:  # pragma: no cover - Don't let this crash the application
             logger.exception("dragEnterEvent failed")
             event.setAccepted(False)
+            self.dropZone.setVisible(False)
 
     def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:
         self.dropZone.setVisible(False)
