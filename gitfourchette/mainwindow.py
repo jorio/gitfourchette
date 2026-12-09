@@ -5,7 +5,6 @@
 # -----------------------------------------------------------------------------
 
 import copy
-import gc
 import os
 import re
 import warnings
@@ -869,7 +868,6 @@ class MainWindow(QMainWindow):
 
         if finalTab:
             self.saveSession()
-            gc.collect()
 
     def closeOtherTabs(self, index: int) -> None:
         # First, set this tab as active so an active tab that gets closed doesn't trigger other tabs to load.
@@ -903,7 +901,6 @@ class MainWindow(QMainWindow):
             numUnloaded += 1
 
         self.statusBar2.showMessage(_n("{n} background tab unloaded.", "{n} background tabs unloaded.", numUnloaded))
-        gc.collect()
 
     def closeAllTabs(self) -> None:
         start = self.tabs.count() - 1
