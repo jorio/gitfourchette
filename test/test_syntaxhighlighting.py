@@ -194,23 +194,21 @@ def testSyntaxHighlightingEmptyOid(tempDir, mainWindow):
 
 
 def testSyntaxHighlightingFillInFallbackTokenTypes(tempDir, mainWindow):
+    from gitfourchette.settings import prefs
+
     # YAML has bespoke token types that aren't part of the standard Pygments token set,
     # e.g. Token.Literal.Scalar.Plain, Token.Punctuation.Indicator.
     wd = unpackRepo(tempDir)
     writeFile(f"{wd}/hello.yml", "- name: Hello\n")
 
-    from gitfourchette.settings import prefs
-
-    # Switch to a new scheme to prime the high-contrast scheme
-    assert prefs.syntaxHighlightingScheme().name.startswith("stata")
-    GFApplication.applyPrefs(syntaxHighlighting="igor")
-
     scheme = prefs.syntaxHighlightingScheme()
-    numKnownTokens1 = len(scheme.highContrastScheme)
+
+    # Force filling the high-contrast scheme back in
+    scheme.highContrastScheme.clear()
+    assert "Token.Literal.Scalar.Plain" not in repr(list(scheme.highContrastScheme))
 
     mainWindow.openRepo(wd)
-    numKnownTokens2 = len(scheme.highContrastScheme)
-    assert numKnownTokens2 > numKnownTokens1
+    waitUntilTrue(lambda: "Token.Literal.Scalar.Plain" in repr(list(scheme.highContrastScheme)))
 
 
 def testWhitespaceHighlighting(tempDir, mainWindow):

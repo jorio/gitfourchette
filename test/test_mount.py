@@ -72,6 +72,10 @@ def testConfirmUnmountBeforeClosing(tempDir, mainWindow):
     assert not mainWindow.isVisible()
     assert not Path(mountPoint).exists()
 
+    # Restore the window after closing
+    assert not mainWindow.testAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    mainWindow.show()
+
 
 @requiresFuse
 def testMountMultipleUnmountAll(tempDir, mainWindow):

@@ -659,6 +659,8 @@ def testBlameMissingRevisions(tempDir, colorTheme, blameWindow):
     assert not findMenuAction(menu, f"blame file at.+{shortMissingId}").isEnabled()
     menu.close()
 
+    blameWindow.close()
+
 
 def testBlameDiscoverUpperBoundOnOtherBranch(tempDir, mainWindow):
     wd = unpackRepo(tempDir, "testrepoformerging")

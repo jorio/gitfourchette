@@ -37,6 +37,14 @@ def testNavigation(tempDir, mainWindow, method):
     wd = unpackRepo(tempDir)
     reposcenario.fileWithStagedAndUnstagedChanges(wd)
     rw = mainWindow.openRepo(wd)
+    assert rw.isVisible()
+    QTest.qWait(0)  # Qt 6.5 compat
+
+    backButton: QToolButton = mainWindow.mainToolBar.widgetForAction(mainWindow.mainToolBar.backAction)
+    forwardButton: QToolButton = mainWindow.mainToolBar.widgetForAction(mainWindow.mainToolBar.forwardAction)
+
+    assert not backButton.isEnabled()
+    assert not forwardButton.isEnabled()
 
     oid1 = Oid(hex="83834a7afdaa1a1260568567f6ad90020389f664")
     oid2 = Oid(hex="6e1475206e57110fcef4b92320436c1e9872a322")
@@ -68,9 +76,8 @@ def testNavigation(tempDir, mainWindow, method):
         if method == "menubar":
             triggerMenuAction(mainWindow.menuBar(), "view/navigate back")
         elif method == "toolbar":
-            button: QToolButton = mainWindow.mainToolBar.widgetForAction(mainWindow.mainToolBar.backAction)
-            assert expectEnabled == button.isEnabled()
-            button.click()
+            assert expectEnabled == backButton.isEnabled()
+            backButton.click()
         elif method == "mousebuttons":
             QTest.mouseClick(mainWindow, Qt.MouseButton.BackButton)
 
@@ -78,9 +85,8 @@ def testNavigation(tempDir, mainWindow, method):
         if method == "menubar":
             triggerMenuAction(mainWindow.menuBar(), "view/navigate forward")
         elif method == "toolbar":
-            button: QToolButton = mainWindow.mainToolBar.widgetForAction(mainWindow.mainToolBar.forwardAction)
-            assert expectEnabled == button.isEnabled()
-            button.click()
+            assert expectEnabled == forwardButton.isEnabled()
+            forwardButton.click()
         elif method == "mousebuttons":
             QTest.mouseClick(mainWindow, Qt.MouseButton.ForwardButton)
 
@@ -141,6 +147,10 @@ def testNavigation(tempDir, mainWindow, method):
     forward()
     forward()
     assertHistoryMatches(rw, historyFork)
+
+    mainWindow.closeAllTabs()
+    assert not backButton.isEnabled()
+    assert not forwardButton.isEnabled()
 
 
 def testNavigationButtonsEnabledState(tempDir, mainWindow):

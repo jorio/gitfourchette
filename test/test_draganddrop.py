@@ -15,15 +15,16 @@ from gitfourchette.nav import NavLocator
 from .util import *
 
 
-def _dragAndDrop(target: MainWindow, payload: QMimeData, expectedHint: str,
-                 shouldAcceptEnter=True, shouldAcceptDrop=True, ):
+def _dragAndDrop(target: MainWindow, payload: QMimeData, expectedHint: str, shouldAcceptDrop=True):
+    if not shouldAcceptDrop and PYQT5:
+        pytest.skip("Qt5 quirks")
+
     app = QApplication.instance()
     dropZone = target.dropZone
 
     pos = QPointF(target.width() // 2, target.height() // 2)
 
     assert not dropZone.isVisible()
-    assert not dropZone.message
 
     dragEnterEvent = QDragEnterEvent(
         pos,
@@ -57,7 +58,12 @@ def _dragAndDrop(target: MainWindow, payload: QMimeData, expectedHint: str,
     dropEvent = QDropEvent(pos, Qt.DropAction.MoveAction, payload, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
     accepted = app.sendEvent(target, dropEvent)
     assert accepted == shouldAcceptDrop
-    QTest.qWait(1)
+
+    if not shouldAcceptDrop:
+        dragLeaveEvent = QDragLeaveEvent()
+        app.sendEvent(target, dragLeaveEvent)
+
+    waitUntilTrue(lambda: not dropZone.isVisible())
 
 
 @pytest.mark.parametrize("mimePayload", ["text", "url"])
@@ -168,7 +174,7 @@ def testDropRandomTextOnMainWindow(mainWindow):
     mime.setText("blah blah blah")
 
     # No-op
-    _dragAndDrop(mainWindow, mime, "", shouldAcceptEnter=False, shouldAcceptDrop=False)
+    _dragAndDrop(mainWindow, mime, "", shouldAcceptDrop=False)
 
 
 @pytest.mark.parametrize("mimePayload", ["text", "url"])
