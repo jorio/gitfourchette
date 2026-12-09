@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import gc
 import logging
 import os
 import sys
@@ -313,8 +312,6 @@ class GFApplication(QApplication):
         self.mountManager = None
 
         LexJobCache.clear()  # don't cache lexed files across sessions (for unit testing)
-        # RemoteLink.clearSessionPassphrases()  # don't cache passphrases across sessions (for unit testing)
-        gc.collect()  # clean up Repository file handles (for Windows unit tests)
         if clearTempDir:
             clearStockIconCache()
             self.tempDir.remove()
