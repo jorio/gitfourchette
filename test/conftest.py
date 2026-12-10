@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import gc
 import logging
 import os
 import re
@@ -26,6 +27,9 @@ if TYPE_CHECKING:
     from gitfourchette.mainwindow import MainWindow
     import _pytest.nodes
     import _pytest.config
+
+_GC_STATS_KEY = "gc_stats"
+_GC_STATS_PER_WORKER = {}
 
 
 def setUpGitConfigSearchPaths(prefix=""):
@@ -359,6 +363,15 @@ def colorTheme(request, mainWindow) -> str:
     return request.param
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--gc-stats",
+        action="store_true",
+        default=False,
+        help="print cumulative GC stats at end of run",
+    )
+
+
 def pytest_runtest_setup(item: _pytest.nodes.Node):
     from gitfourchette.qt import WINDOWS
 
@@ -366,3 +379,54 @@ def pytest_runtest_setup(item: _pytest.nodes.Node):
             and any(item.iter_markers("notParallelizableOnWindows"))
             and os.environ.get("PYTEST_XDIST_WORKER", "")):
         pytest.skip("On Windows, this test cannot be run with pytest-xdist. Retry with 'test.py -1'")
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """
+    Print cumulative GC stats at end of run (with -v or --gc-stats)
+    """
+    # Worker: Save snapshot for controller
+    if hasattr(session.config, "workerinput"):
+        session.config.workeroutput[_GC_STATS_KEY] = gc.get_stats()
+        return
+
+    # Bail if not verbose
+    reporter = session.config.pluginmanager.getplugin("terminalreporter")
+    if not reporter or (session.config.option.verbose <= 0 and not session.config.option.gc_stats):
+        return
+
+    # Controller: Sum up worker stats
+    # (without xdist or with -n0, report local stats)
+    perWorkerStats = _GC_STATS_PER_WORKER or {"local": gc.get_stats()}
+
+    totals = []
+    for gens in perWorkerStats.values():
+        for gen, stats in enumerate(gens):
+            while len(totals) <= gen:
+                totals.append({})
+
+            for name, value in stats.items():
+                totals[gen][name] = totals[gen].get(name, 0) + value
+
+    if 0 == sum(t["uncollectable"] for t in totals):
+        for t in totals:
+            del t["uncollectable"]
+
+    cumuGCTime = sum(counters.get("duration", 0) for counters in totals)
+    reporter.write_sep("=", f"cumulative GC stats ({cumuGCTime:.2f}s spent in GC)")
+    for gen, stats in enumerate(totals):
+        duration = stats.pop("duration", 0)
+        pretty = []
+        for name, value in stats.items():
+            pretty.append(f"{value:11,} {name}")
+        reporter.write_line(f"gen {gen}/{gc.get_threshold()[gen]:4} ({duration:.2f}s): {' '.join(pretty)}")
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node, error):
+    """
+    Save GC stats per worker
+    """
+    if stats := node.workeroutput.get(_GC_STATS_KEY):
+        workerId = node.workerinput["workerid"]
+        _GC_STATS_PER_WORKER[workerId] = stats
