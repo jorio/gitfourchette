@@ -694,16 +694,18 @@ def waitForQDialog[T: QDialog](
 
 
 def releaseRepoHandles():
-    """Windows compat: Flush deferred deletes and GC so repo models let go of their file handles."""
-    app = GFApplication.instance()
-    for _i in range(100):
+    """ Windows compat: Flush deferred deletes and GC so repo models let go of
+    their file handles. """
+    def flush():
         assert QThread.currentThread().loopLevel() == 0
-        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         QTest.qWait(0)
-        if 0 == gc.collect():
-            break
-    else:
-        warnings.warn("GC loop")
+        b = sum(gen["collected"] for gen in gc.get_stats())
+        gc.collect()
+        a = sum(gen["collected"] for gen in gc.get_stats())
+        return a - b == 0
+
+    waitUntilTrue(flush, interval=0)
 
 
 def waitUntilTrue[T](
