@@ -30,6 +30,16 @@ You can also run GitHub Actions job `tests.yml` to verify that the tests pass in
 
 When the test job has finished running, you can download a coverage report from the GitHub Actions run (a file named `coverage_...zip`). Please take a look at it to ensure that your new code paths are being reasonably covered by the test suite.
 
+### Mutation testing
+
+[mutmut](https://mutmut.readthedocs.io) introduces small bugs ("mutants") into the code and reports the ones the tests don't catch. Strengthen your tests to catch surviving mutants, or mark genuinely harmless mutations with `# pragma: no mutate`.
+
+Run `./test.py --mutate` (about 10 minutes on 12 cores, 30 on 4). It fails if the overall mutation score drops below 70%, or if a module scores below its baseline in `test/mutmut-baseline.json`. After improving the tests, run `./test.py --mutate-update-baseline` and commit the updated baseline. Use `mutmut results` and `mutmut show <mutant>` to inspect survivors.
+
+The scope is set in `[tool.mutmut]` in `pyproject.toml`. When extending it:
+- Don't add Qt widget modules: mutmut's wrappers make slots raise `TypeError` when a signal passes extra arguments.
+- Add UI tests sparingly, one at a time via the `-k` expression. Each surviving mutant re-runs every selected UI test.
+
 ### Tips for testing
 
 The `test.py` script is a handy wrapper around `pytest`. Useful arguments to `test.py`:
@@ -42,6 +52,7 @@ The `test.py` script is a handy wrapper around `pytest`. Useful arguments to `te
 - `--with-net`: Enable tests that hit the network.
 - `--with-fuse`: Enable tests that need FUSE.
 - `--cov`: Generate HTML coverage report.
+- `--mutate`: Run mutation tests and check the scores against the baseline (see [Mutation testing](#mutation-testing)).
 - `--visual`: Run tests visually instead of offscreen. Note that Wayland imposes restrictions on mouse control, so move your mouse cursor to the center of your display before starting the tests.
 
 Useful environment variables if you're not using `test.py` (typically, to run tests from your IDE):
