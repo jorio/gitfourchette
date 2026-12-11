@@ -42,6 +42,7 @@ test = [
     "pytest-qt",
     "pytest-cov",
     "pytest-xdist",
+    "mutmut >= 3.10",
 ]
 lint = [
     "ruff",
@@ -73,6 +74,7 @@ version = {attr = "gitfourchette.appconsts.APP_VERSION"}
 qt_api = "pyqt6"
 
 [tool.pytest.ini_options]
+testpaths = ["test"]  # don't collect mutmut's copy of the tests in mutants/
 markers = [
     "notParallelizableOnWindows: mark the test as using win32ctrlc, which is incompatible with pytest-xdist",
 ]
@@ -138,6 +140,70 @@ exclude_lines = [
 
 [tool.coverage.html]
 directory = "coverage_html_report"
+
+#------------------------------------------------------------------------------
+# Mutation testing (run with: QT_QPA_PLATFORM=offscreen mutmut run)
+# Baseline scope, sized to run in about 15 minutes: pure-logic modules and the fast tests that cover them.
+# Don't add Qt widget modules: PyQt drops the extra arguments that a signal passes to a slot that takes fewer,
+# but not when the slot is wrapped in mutmut's *args trampoline, which then raises TypeError.
+
+[tool.mutmut]
+source_paths = ["gitfourchette/"]
+max_stack_depth = 2
+only_mutate = [
+    "gitfourchette/graph/graph.py",
+    "gitfourchette/graph/graphbuilder.py",
+    "gitfourchette/graph/graphsplicer.py",
+    "gitfourchette/graph/graphtrickle.py",
+    "gitfourchette/graph/graphweaver.py",
+    "gitfourchette/gitdriver/gitdelta.py",
+    "gitfourchette/gitdriver/parsers.py",
+    "gitfourchette/porcelain.py",
+    "gitfourchette/diffview/diffdocument.py",
+    "gitfourchette/trash.py",
+    "gitfourchette/exttools/usercommand.py",
+    "gitfourchette/toolbox/gitutils.py",
+    "gitfourchette/toolbox/pathutils.py",
+    "gitfourchette/jsonfriendly.py",
+    "gitfourchette/webhost.py",
+]
+pytest_add_cli_args_test_selection = [
+    "test/test_graphsplicer.py",
+    "test/test_graphtrickle.py",
+    "test/test_graphtricklestabilization.py",
+    "test/test_graphplayback.py",
+    "test/test_pathutils.py",
+    "test/test_porcelain.py",
+    "test/test_jsonfriendly.py",
+    "test/test_regexes.py",
+    "test/test_trash.py",
+    "test/test_diff.py",
+    "test/test_usercommands.py",
+    # Only the UI tests that call diffdocument/trash/usercommand directly
+    # (see "Mutation testing" in CONTRIBUTING.md)
+    "-k", """\
+        not (test_diff or test_usercommands) \
+        or testBackUpDiscardedHunkInTrash \
+        or testChangedSpans \
+        or testCodeViewExoticLineEndings \
+        or testDiffSvgImage \
+        or testDiffViewStageBlankLines \
+        or testDiffViewStageLines \
+        or testDoppelgangerHighlightsIgnoreLineEndings \
+        or testDoppelgangerPairs \
+        or testPartialPatchFilenameWithSpecialCharacters \
+        or testRevertLineSelection \
+        or testUserCommandsTokenDocumentation""",
+]
+# The stats pass (which maps tests to mutants) is the slowest part: run it in parallel
+pytest_add_cli_args_stats_run = ["-n", "auto"]
+pytest_add_cli_args_clean_run = ["-n", "auto"]
+mutate_only_covered_lines = true
+# Mutating diagnostic-only lines just produces noise
+do_not_mutate_patterns = [
+    "with Benchmark\\(",
+    "logger\\.\\w+\\(",
+]
 
 #------------------------------------------------------------------------------
 # Linting
