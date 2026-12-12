@@ -17,7 +17,7 @@ from gitfourchette.application import GFApplication
 from gitfourchette.exttools.toolcommands import ToolCommands
 from gitfourchette.gitdriver import GitDriver
 from gitfourchette.ipc.ipcserver import GFIpcServer
-from gitfourchette.manualgc import gcHint
+from gitfourchette.manualgc import gcHint, gcPushLock, gcPopLock
 from gitfourchette.localization import *
 from gitfourchette.nav import NavLocator
 from gitfourchette.porcelain import MultiFileError, Repo, RepositoryState
@@ -134,14 +134,36 @@ FlowControlToken.BootstrapFlow = FlowControlToken()
 class FlowWorkerThread(QThread):
     tokenReady = Signal(FlowControlToken)
 
-    flow: RepoTask.Flow[Any] | None
+    _flow: RepoTask.Flow[Any] | None
+    _nextToken: FlowControlToken | None
+
+    def __init__(self, parent: QObject):
+        super().__init__(parent)
+        self._flow = None
+        self._nextToken = None
+        self.finished.connect(self._onFinished)
+
+    def startFlow(self, flow: RepoTask.Flow[Any]):
+        assert QThread.isMainThread()
+        assert not self.isRunning()
+        assert not self._flow
+        self._flow = flow
+        gcPushLock(flow)
+        self.start()
+
+    def _onFinished(self):
+        assert QThread.isMainThread()
+        token = self._nextToken
+        assert token
+        gcPopLock(self._flow)
+        self._flow = None
+        self._nextToken = None
+        self.tokenReady.emit(token)
 
     @calledFromQThread  # enable code coverage in task threads
     def run(self):
-        assert self.flow is not None, "flow not set"
-        token = RepoTaskRunner._getNextToken(self.flow)
-        self.flow = None
-        self.tokenReady.emit(token)
+        assert self._flow
+        self._nextToken = RepoTaskRunner._getNextToken(self._flow)
 
 
 class AbortTask(Exception):
@@ -880,7 +902,6 @@ class RepoTaskRunner(QObject):
         self.forceSerial = APP_NOTHREADS
 
         self._workerThread = FlowWorkerThread(self)
-        self._workerThread.flow = None
         self._workerThread.tokenReady.connect(self._continueFlow)
 
         self._queueTokens = False
@@ -951,7 +972,7 @@ class RepoTaskRunner(QObject):
         if self._workerThread.isRunning():
             self._workerThread.wait()
         assert not self._workerThread.isRunning()
-        assert not self._workerThread.flow
+        assert not self._workerThread._flow
 
     def put(self, call: TaskInvocation):
         assert QThread.isMainThread()
@@ -1090,9 +1111,7 @@ class RepoTaskRunner(QObject):
 
             # FlowWorkerThread.run() is a wrapper around `next(flow)`.
             # It will eventually re-enter _continueFlow.
-            assert not self._workerThread.isRunning()
-            self._workerThread.flow = flow
-            self._workerThread.start()
+            self._workerThread.startFlow(flow)
 
             if self.forceSerial:  # In unit tests, block until threaded workload has completed
                 return self._waitForNextToken()
