@@ -15,23 +15,42 @@ garbage at opportune times.
 
 import gc
 import warnings
+import weakref
 
 from gitfourchette.appconsts import APP_DEBUG, APP_VERBOSEDEL, logger
 from gitfourchette.qt import QCoreApplication, QThread
 
 gc.disable()
 
+_gcLocks: weakref.WeakSet[object] = weakref.WeakSet()
 
 if APP_DEBUG:
-    def checkNoGcOnBackgroundThreads(phase, _info):
-        if phase == 'start' and QCoreApplication.instance() is not None and not QThread.isMainThread():
-            warnings.warn("!!!DANGER!!! Garbage collection on non-UI thread!")
+    def checkSafeGC(phase, _info):
+        if phase == 'start':
+            if QCoreApplication.instance() is not None and not QThread.isMainThread():
+                warnings.warn("!!!DANGER!!! GC on non-UI thread!")
+            elif _gcLocks:
+                warnings.warn(f"!!!DANGER!!! GC with {len(_gcLocks)} background threads!")
 
-    gc.callbacks.append(checkNoGcOnBackgroundThreads)
+    gc.callbacks.append(checkSafeGC)
+
+
+def gcPushLock(owner: object):
+    _gcLocks.add(owner)
+
+
+def gcPopLock(owner: object):
+    _gcLocks.remove(owner)
+    if not _gcLocks:
+        gcHint()
 
 
 def gcHint():
     assert QThread.isMainThread(), "garbage collection should only occur on UI thread"
+
+    if _gcLocks:
+        warnings.warn(f"GC lock held by other threads: {_gcLocks}")
+        return
 
     # Work out oldest generation worth collecting
     gen = -1
