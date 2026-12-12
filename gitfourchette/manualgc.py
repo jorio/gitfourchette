@@ -33,11 +33,14 @@ if APP_DEBUG:
 def gcHint():
     assert QThread.isMainThread(), "garbage collection should only occur on UI thread"
 
-    for gen, c, t in zip(range(3), gc.get_count(), gc.get_threshold(), strict=True):
+    # Work out oldest generation worth collecting
+    gen = -1
+    for g, c, t in zip(range(3), gc.get_count(), gc.get_threshold(), strict=True):
         if c <= t:
-            if APP_VERBOSEDEL:
-                logger.debug(f"GC gen {gen}: {c}/{t}, stop")
             break
+        gen = g
+
+    if gen >= 0:
         num = gc.collect(gen)
         if APP_VERBOSEDEL:
-            logger.debug(f"GC gen {gen}: {c}/{t}, {num}")
+            logger.debug(f"GC gen {gen}: {num}")
