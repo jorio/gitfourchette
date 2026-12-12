@@ -277,7 +277,7 @@ class LoadPatch(RepoTask):
             summary, details = excStrings(exc)
             diff = SpecialDiffError(escape(summary), icon="SP_MessageBoxCritical", preformatted=details)
 
-        assert onAppThread()
+        assert QThread.isMainThread()
 
         if isinstance(diff, DiffDocument):
             # Complete existing delta with actual blob hashes.
@@ -413,7 +413,7 @@ class LoadPatch(RepoTask):
             yield from self.flowEnterUiThread()
 
     def _primeLexJobs(self, delta: GitDelta) -> tuple[LexJob | None, LexJob | None]:
-        assert onAppThread()
+        assert QThread.isMainThread()
 
         if not settings.prefs.isSyntaxHighlightingEnabled():
             return None, None

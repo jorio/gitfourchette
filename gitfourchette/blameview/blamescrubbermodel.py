@@ -9,7 +9,6 @@ from gitfourchette.graphview.commitlogmodel import CommitLogModel, SpecialRow
 from gitfourchette.localization import _
 from gitfourchette.qt import *
 from gitfourchette.repomodel import UC_FAKEID
-from gitfourchette.toolbox import onAppThread
 
 
 class BlameScrubberModel(QAbstractListModel):
@@ -43,7 +42,7 @@ class BlameScrubberModel(QAbstractListModel):
             return self.blameModel.repo.peel_commit(revision.commitId).message
 
         elif role == CommitLogModel.Role.Commit:
-            assert onAppThread()
+            assert QThread.isMainThread()
             try:
                 return self.blameModel.repo.peel_commit(revision.commitId)
             except KeyError:

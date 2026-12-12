@@ -202,12 +202,6 @@ if PYQT5 or PYQT6:
     Slot = pyqtSlot
 
 if PYSIDE6 and not TYPE_CHECKING:
-    def _QCommandLineParser_addOptions(self, options):
-        for o in options:
-            self.addOption(o)
-
-    QCommandLineParser.addOptions = _QCommandLineParser_addOptions
-
     # Unlike PyQt5/6, PySide6's QtWidgets module doesn't export QWIDGETSIZE_MAX
     try:
         _dummy = QWIDGETSIZE_MAX
@@ -249,6 +243,13 @@ if not hasattr(QCheckBox, 'checkStateChanged'):
 # Qt 6.6 introduces QPalette.accent
 if not hasattr(QPalette, 'accent'):
     QPalette.accent = lambda *_args, **_kwargs: QBrush(QColor(0x1da0d3))  # type: ignore[method-assign]
+
+# Qt 6.8 introduces QThread.isMainThread
+if not hasattr(QThread, 'isMainThread') and not TYPE_CHECKING:
+    def _isMainThread():
+        _app = QCoreApplication.instance()
+        return (_app is None) or (_app.thread() is QThread.currentThread())
+    QThread.isMainThread = _isMainThread
 
 # Pythonic iterator for QTextFragments in a QTextBlock. Use this instead of QTextBlock.__iter__,
 # which in PySide6 is an inconvenient QTextBlock::iterator, and in PyQt6 isn't implemented at all.

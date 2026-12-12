@@ -386,7 +386,7 @@ class RepoWidget(QWidget):
         self.becameVisible.emit()
 
     def prepareForDeletion(self):
-        assert onAppThread()
+        assert QThread.isMainThread()
         assert not hasattr(self, "_dead"), "RepoWidget already dead"
         self._dead = True
 
