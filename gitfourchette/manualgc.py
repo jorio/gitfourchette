@@ -14,28 +14,24 @@ garbage at opportune times.
 """
 
 import gc
+import warnings
 
 from gitfourchette.appconsts import APP_DEBUG, APP_VERBOSEDEL, logger
-from gitfourchette.qt import QApplication, QThread
+from gitfourchette.qt import QCoreApplication, QThread
 
 gc.disable()
 
 
-def _onAppThread():
-    app = QApplication.instance()
-    return (app is None) or (app.thread() is QThread.currentThread())
-
-
 if APP_DEBUG:
     def checkNoGcOnBackgroundThreads(phase, _info):
-        if phase == 'start' and not _onAppThread():
-            logger.warning("!!!DANGER!!! Garbage collection on non-UI thread!")
+        if phase == 'start' and QCoreApplication.instance() is not None and not QThread.isMainThread():
+            warnings.warn("!!!DANGER!!! Garbage collection on non-UI thread!")
 
     gc.callbacks.append(checkNoGcOnBackgroundThreads)
 
 
 def gcHint():
-    assert _onAppThread(), "garbage collection should only occur on the UI thread"
+    assert QThread.isMainThread(), "garbage collection should only occur on UI thread"
 
     for gen, c, t in zip(range(3), gc.get_count(), gc.get_threshold(), strict=True):
         if c <= t:

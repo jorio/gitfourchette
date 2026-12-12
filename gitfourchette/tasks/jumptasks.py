@@ -191,7 +191,7 @@ class Jump(RepoTask):
 
         result = yield from self.loadResult(locator)
 
-        assert onAppThread()
+        assert QThread.isMainThread()
         self.saveFinalLocator(result.locator)
         self.displayResult(result)
 
@@ -747,7 +747,7 @@ class RefreshRepo(RepoTask):
     def flow(self, effectFlags: TaskEffects = TaskEffects.DefaultRefresh, jumpTo: NavLocator = NavLocator.Empty):
         rw = self.rw
         repoModel = self.repoModel
-        assert onAppThread()
+        assert QThread.isMainThread()
 
         if effectFlags == TaskEffects.Nothing:
             return
@@ -905,7 +905,7 @@ class RefreshRepo(RepoTask):
 
         # Make sure we're on the UI thread.
         # We don't want GraphView to try to read an incomplete state while repainting.
-        assert onAppThread()
+        assert QThread.isMainThread()
 
         # Update our graph model
         gsl = repoModel.syncTopOfGraph(oldRefs)

@@ -247,7 +247,6 @@ class RepoTask(QObject):
         self._currentProcess = None
         self._taskStack = [self]  # will be replaced by shared reference
         self._transientSubtaskStatus = ""
-        self._runningOnUiThread = True  # for debugging
 
     @property
     def rootTask(self) -> RepoTask:
@@ -309,9 +308,6 @@ class RepoTask(QObject):
         """
         return True
 
-    def _isRunningOnAppThread(self):
-        return onAppThread() and self._runningOnUiThread
-
     def flow(self, *args, **kwargs) -> Flow[Any]:
         """
         Generator that performs the task. You can think of this as a coroutine.
@@ -342,7 +338,7 @@ class RepoTask(QObject):
         Meant to be overridden by your task.
         Called from UI thread.
         """
-        assert onAppThread()
+        assert QThread.isMainThread()
 
     def onError(self, exc: Exception):
         """
@@ -372,7 +368,6 @@ class RepoTask(QObject):
         This function is intended to be called by flow() with "yield from".
         """
         assert self._currentFlow is not None
-        self._runningOnUiThread = False
         yield FlowControlToken(FlowControlToken.Kind.ContinueOnWorkThread)
 
     def flowEnterUiThread(self):
@@ -383,7 +378,6 @@ class RepoTask(QObject):
         This function is intended to be called by flow() with "yield from".
         """
         assert self._currentFlow is not None
-        self._runningOnUiThread = True
         yield FlowControlToken(FlowControlToken.Kind.ContinueOnUiThread)
 
     def flowSubtask[T: RepoTask](self, subtaskClass: type[T], *args, **kwargs) -> Flow[Any]:
@@ -396,7 +390,7 @@ class RepoTask(QObject):
         """
 
         assert self._currentFlow is not None
-        assert self._isRunningOnAppThread(), "Subtask must be started start on UI thread"
+        assert QThread.isMainThread(), "Subtask must be started start on UI thread"
 
         # To ensure correct deletion of the subtask when we get deleted, we are the subtask's parent
         subtask = subtaskClass(self)
@@ -418,7 +412,7 @@ class RepoTask(QObject):
         subtaskResult = yield from subtask._currentFlow
 
         # Make sure we're back on the UI thread before re-entering the root task
-        if not self._isRunningOnAppThread():
+        if not QThread.isMainThread():
             yield FlowControlToken(FlowControlToken.Kind.ContinueOnUiThread)
 
         # Pop subtask off chain of subtasks
@@ -429,7 +423,7 @@ class RepoTask(QObject):
 
     def _popSubtask(self) -> RepoTask:
         assert self._taskStack, "task stack is already empty!"
-        assert onAppThread()
+        assert QThread.isMainThread()
 
         # Pop last subtask off stack
         subtask = self._taskStack.pop()
@@ -462,7 +456,7 @@ class RepoTask(QObject):
         This function is intended to be called by flow() with "yield from".
         """
         assert self._currentFlow is not None
-        assert self._isRunningOnAppThread()
+        assert QThread.isMainThread()
 
         parentWidget = self.parentWidget()
         if parentWidget.isVisible():
@@ -480,7 +474,7 @@ class RepoTask(QObject):
         becameVisible.disconnect(self.uiReady)
 
     def flowStartProcess(self, process: QProcess, autoFail=True, stdin: str = "") -> Flow[None]:
-        assert self._isRunningOnAppThread(), "start processes from UI thread"
+        assert QThread.isMainThread(), "start processes from UI thread"
         assert not any(t.currentProcess for t in self._taskStack), \
             "a process is already running in this subtask chain"
 
@@ -645,7 +639,7 @@ class RepoTask(QObject):
         """
 
         assert self._currentFlow is not None
-        assert self._isRunningOnAppThread()  # we'll touch the UI
+        assert QThread.isMainThread()  # we'll touch the UI
 
         yield from self.flowRequestForegroundUi()
 
@@ -721,7 +715,7 @@ class RepoTask(QObject):
             result = value
 
         assert self._currentFlow is not None
-        assert self._isRunningOnAppThread()  # we'll touch the UI
+        assert QThread.isMainThread()  # we'll touch the UI
 
         if dontShowAgainKey:
             from gitfourchette import settings
@@ -942,7 +936,7 @@ class RepoTaskRunner(QObject):
         Block UI thread until the current task that is being interrupted is dead.
         Returns immediately if no task is being interrupted.
         """
-        assert onAppThread()
+        assert QThread.isMainThread()
         while self._interruptCurrentTask:
             QThread.yieldCurrentThread()
             QThread.msleep(30)
@@ -953,14 +947,14 @@ class RepoTaskRunner(QObject):
         assert not self.isBusy(), f"still busy - {self._currentTask} {self._pendingTask} {self._workerThread.isRunning()}"
 
     def joinWorkerThread(self):
-        assert onAppThread()
+        assert QThread.isMainThread()
         if self._workerThread.isRunning():
             self._workerThread.wait()
         assert not self._workerThread.isRunning()
         assert not self._workerThread.flow
 
     def put(self, call: TaskInvocation):
-        assert onAppThread()
+        assert QThread.isMainThread()
 
         task = call.taskClass(self)
         if self.repoModel:
@@ -1039,7 +1033,7 @@ class RepoTaskRunner(QObject):
             "You're trying to yield a nested generator. Did you mean 'yield from'?"
         assert isinstance(token, FlowControlToken), \
             f"In a RepoTask coroutine, you can only yield FlowControlToken. You yielded: {type(token).__name__}"
-        assert onAppThread(), "_processToken must be called on UI thread"
+        assert QThread.isMainThread(), "_processToken must be called on UI thread"
 
         task = self._currentTask
         assert task is not None
@@ -1123,7 +1117,7 @@ class RepoTaskRunner(QObject):
         "sequential" style.
         """
 
-        assert onAppThread()
+        assert QThread.isMainThread()
         assert not self._queueTokens
         assert not self._tokenQueue
 
@@ -1217,7 +1211,7 @@ class RepoTaskRunner(QObject):
         self.progress.emit("", False)
         self._currentTaskBenchmark.__exit__(None, None, None)
 
-        assert onAppThread()
+        assert QThread.isMainThread()
         assert task is self._currentTask
         assert task.isRootTask
 

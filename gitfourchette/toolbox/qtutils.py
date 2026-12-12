@@ -72,11 +72,6 @@ def showInFolder(pathStr: str):
     openFolder(str(path if path.is_dir() else path.parent))
 
 
-def onAppThread():
-    appInstance = QApplication.instance()
-    return bool(appInstance and appInstance.thread() is QThread.currentThread())
-
-
 def isImageFormatSupported(filename: str):
     """
     Guesses whether an image is in a supported format from its filename.

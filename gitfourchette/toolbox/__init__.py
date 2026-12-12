@@ -55,7 +55,6 @@ from .qtutils import (
     reevaluateStyleSheet,
     toggleQssProperty,
     isImageFormatSupported,
-    onAppThread,
     setFontFeature,
     adjustedWidgetFontSize,
     tweakWidgetFont,

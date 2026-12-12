@@ -13,7 +13,6 @@ from typing import Literal
 from gitfourchette.localization import *
 from gitfourchette.qt import *
 from gitfourchette.toolbox.excutils import shortenTracebackPath
-from gitfourchette.toolbox.qtutils import onAppThread
 from gitfourchette.toolbox.textutils import stripHtml, ulify
 
 MessageBoxIconName = Literal['warning', 'information', 'question', 'critical']
@@ -50,7 +49,7 @@ def excMessageBox(
                     break
 
         # bail out if we're not running on Qt's application thread
-        if not onAppThread():  # pragma: no cover
+        if not QThread.isMainThread():  # pragma: no cover
             raise RuntimeError("excMessageBox: not on application thread") from exc
 
         if not title:
@@ -161,7 +160,7 @@ def asyncMessageBox(
         deleteOnClose=True,
 ) -> QMessageBox:
 
-    assert onAppThread()
+    assert QThread.isMainThread()
     assert parent is None or isinstance(parent, QWidget)
 
     title = title.split("\u009C", 1)[0]
