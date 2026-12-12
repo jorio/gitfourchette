@@ -140,7 +140,7 @@ def _loadWorkdirFillInUnstagedSubmoduleHash(task: RepoTask, delta: GitDelta):
         # The submodule's head has moved, but we don't know to what commit,
         # because "git status" doesn't give this information if unstaged.
         driver = yield from task.flowCallGit(
-            "diff",
+            *GitDriver.baseDiffCommand(),
             "--submodule=short",
             "--full-index",
             *argsIf(bool(delta.conflict), "--ours"),  # don't produce conflict diff

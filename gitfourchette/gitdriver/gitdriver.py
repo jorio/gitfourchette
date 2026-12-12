@@ -353,8 +353,18 @@ class GitDriver(QProcess):
         deltas = list(parseGitDiffRawZ(stdout))
         return deltas
 
+    @classmethod
+    def baseDiffCommand(cls) -> list[str]:
+        return [
+            "-c", "core.abbrev=no",
+            "-c", f"diff.context={settings.prefs.contextLines}",
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+        ]
+
     @staticmethod
-    def diffFormattingArgs() -> list[str]:
+    def _diffWhitespaceArgs() -> list[str]:
         """
         Extra `git diff` arguments for line-ending / whitespace handling.
         Only applied when generating patches for on-screen display so exports,
@@ -393,16 +403,16 @@ class GitDriver(QProcess):
     def buildDiffCommand(
             cls,
             delta: GitDelta | tuple[Oid | None, Oid | None] | None,
-            binary=True,
+            binary: bool = True,
             forDisplay: bool = False,
     ) -> list[str]:
-        tokens = [
-            "-c", "core.abbrev=no",
-            "-c", f"diff.context={settings.prefs.contextLines}",
-            "diff",
-            *argsIf(forDisplay, *cls.diffFormattingArgs()),
-            *argsIf(binary, "--binary"),
-        ]
+        tokens = cls.baseDiffCommand()
+
+        if binary:
+            tokens.append("--binary")
+
+        if forDisplay:
+            tokens.extend(cls._diffWhitespaceArgs())
 
         if isinstance(delta, GitDelta):
             if delta.source == GitDeltaSource.Index:
@@ -450,10 +460,7 @@ class GitDriver(QProcess):
         # to get a raw diff, not a diff of LFS pointers.
         tokens = [
             "--git-dir=",
-            "-c", "core.abbrev=no",
-            "-c", f"diff.context={settings.prefs.contextLines}",
-            "diff",
-            *cls.diffFormattingArgs(),
+            *cls.baseDiffCommand(),
             "--no-index", "--",
             delta.old.lfs.objectPath,
             delta.new.lfs.objectPath,

@@ -86,9 +86,10 @@ def setUpTestGitConfig(path: str):
 
     from gitfourchette.porcelain import GitConfigHelper, GitConfigLevel
     from gitfourchette.qt import WINDOWS
-    from .util import HAS_LFS, TEST_SIGNATURE, getTestDataPath
+    from .util import HAS_LFS, TEST_SIGNATURE, getTestDataPath, getShimCommand
 
     sshCommand = getTestDataPath("isolated-ssh.sh" if not WINDOWS else "isolated-ssh.bat")
+    errorCommand = getShimCommand("error.py")
 
     config = {
         # Fallback signature
@@ -106,6 +107,12 @@ def setUpTestGitConfig(path: str):
         "maintenance.autoDetach": False,
         "gc.auto": 0,
         "gc.autoDetach": False,
+
+        # Ensure external tool settings don't interfere with our tasks
+        "diff.external": errorCommand,
+        "core.editor": errorCommand,
+        "sequence.editor": errorCommand,
+        "color.ui": "always",
     }
 
     if HAS_LFS:
