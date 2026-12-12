@@ -390,6 +390,8 @@ class RepoWidget(QWidget):
         assert not hasattr(self, "_dead"), "RepoWidget already dead"
         self._dead = True
 
+        CallbackAccumulator.stopDeferredMethods(self)
+
         # Kill any ongoing task then block UI thread until the task dies cleanly
         self.taskRunner.prepareForDeletion()
 
