@@ -45,6 +45,7 @@ class CodeHighlighter(QSyntaxHighlighter):
         self.lexJobs.append(job)
 
     def stopLexJobs(self):
+        CallbackAccumulator.stopDeferredMethods(self)
         for job in self.lexJobs:
             job.stop()
             job.pulse.disconnect(self.onLexPulse)

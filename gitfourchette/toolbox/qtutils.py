@@ -307,6 +307,8 @@ class QScrollBackupContext:
 
 
 class CallbackAccumulator(QTimer):
+    _attrName = "__CallbackAccumulatorDeferredMethods"
+
     def __init__(self, parent: QObject, callback: Callable, delay: int = 0):
         super().__init__(parent)
         self.setObjectName("CallbackAccumulator")
@@ -314,24 +316,43 @@ class CallbackAccumulator(QTimer):
         self.setInterval(delay)
         self.timeout.connect(callback)
 
-    @staticmethod
-    def deferredMethod(delay: int = 0):
+    @classmethod
+    def deferredMethod(cls, delay: int = 0):
         assert not callable(delay), "did you forget parentheses in '@deferredMethod()'?"
 
-        def decorator(callback: Callable):
-            attr = f"__callbackaccumulator_{id(callback)}"
-
-            def wrapper(obj):
+        def decorator(method: Callable):
+            def wrapper(parent: QObject):
                 try:
-                    defer = getattr(obj, attr)
+                    timers = getattr(parent, cls._attrName)
                 except AttributeError:
-                    defer = CallbackAccumulator(obj, lambda: callback(obj), delay)
-                    setattr(obj, attr, defer)
-                defer.start()
+                    timers = {}
+                    setattr(parent, cls._attrName, timers)
+
+                methodKey = id(method)
+                try:
+                    timer = timers[methodKey]
+                except KeyError:
+                    timer = cls(parent, lambda: method(parent), delay)
+                    timers[methodKey] = timer
+
+                timer.start()
 
             return wrapper
 
         return decorator
+
+    @classmethod
+    def stopDeferredMethods(cls, parent: QObject):
+        try:
+            timers = getattr(parent, cls._attrName)
+        except AttributeError:
+            return
+
+        for timer in timers.values():
+            timer.stop()
+            timer.deleteLater()
+        timers.clear()
+        delattr(parent, cls._attrName)
 
 
 def makeInternalLink(urlAuthority: str, urlPath: str = "", urlFragment: str = "", **urlQueryItems) -> str:
