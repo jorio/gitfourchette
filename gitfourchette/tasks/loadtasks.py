@@ -39,7 +39,7 @@ def loadRemotes(task: RepoTask) -> RepoTask.Flow[bool]:
     Refresh the remotes and their fetch URLs in RepoModel.
     Return True if the remotes changed.
     This uses Git instead of libgit2 to get remotes included outside .git/config,
-    and to apply url.<base>.insteadOf.
+    and the URL that Git fetches from when a remote has several.
     """
     driver = yield from task.flowCallGit(*REMOTES_COMMAND)
     return task.repoModel.syncRemotes(parseRemotes(driver.stdoutScrollback()))

@@ -217,8 +217,9 @@ def testRemoteFromGlobalConfig(tempDir, mainWindow):
 
 def testRemoteUrlIsTheOneGitUses(tempDir, mainWindow):
     """
-    With several url values and url.<base>.insteadOf, Git uses the first url,
-    rewritten.
+    With several url values and url.<base>.insteadOf, Git fetches from the
+    first url, rewritten. `git remote -v` also lists every url as a push url,
+    so the tooltip must show the fetch url, not the last url listed.
     """
     wd = unpackRepo(tempDir)
     shell("""
