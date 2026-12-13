@@ -218,7 +218,7 @@ def testRemoteFromGlobalConfig(tempDir, mainWindow):
 def testRemoteUrlIsTheOneGitUses(tempDir, mainWindow):
     """
     With several url values and url.<base>.insteadOf, Git uses the first url,
-    rewritten. libgit2 returned the last one as written.
+    rewritten.
     """
     wd = unpackRepo(tempDir)
     shell("""
@@ -248,17 +248,13 @@ def testEditRemoteShowsUrlAsWritten(tempDir, mainWindow):
     rw = mainWindow.openRepo(wd)
     node = rw.sidebar.findNode(lambda n: n.kind == SidebarItem.Remote and n.data == "origin")
     triggerMenuAction(rw.sidebar.makeNodeMenu(node), "edit remote")
-    dialog: RemoteDialog = findQDialog(rw, "edit remote")
+    dialog = findQDialog(rw, "edit remote", t=RemoteDialog)
 
     assert dialog.ui.urlEdit.text() == "ex:first.git"
     dialog.reject()
 
 
 def testRemoteWithNegativeRefspec(tempDir, mainWindow):
-    """
-    pygit2 1.14.1 couldn't load a remote with a negative refspec (Git 2.29+),
-    so its tooltip raised.
-    """
     wd = unpackRepo(tempDir)
     shell("git config --add remote.origin.fetch ^refs/heads/no-parent", wd)
 
