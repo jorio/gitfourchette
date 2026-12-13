@@ -1291,6 +1291,63 @@ def testFastForwardPossibleCreateMergeCommitAnyway(tempDir, mainWindow):
     commitDialog.reject()
 
 
+def testAbortMergeRefusesIntentToAddFile(tempDir, mainWindow):
+    """
+    Git won't reset an intent-to-add file ("not uptodate"), like a file with
+    staged and unstaged changes, so say so before the prompt.
+    """
+    wd = unpackRepo(tempDir, "testrepoformerging")
+    shell("""
+        git merge --no-ff --no-commit pep8-fixes
+        echo new > newfile.txt
+        git add -N newfile.txt
+    """, wd)
+
+    rw = mainWindow.openRepo(wd)
+    findWidgetWithText(rw.mergeBanner.buttons, "abort").click()
+    acceptQMessageBox(rw, "cannot abort.+merge.+because a file contains both staged and unstaged")
+    assert rw.repo.state() == RepositoryState.MERGE
+
+
+def testAbortMergeListsBothPathsOfStagedRename(tempDir, mainWindow):
+    """
+    Aborting a merge resets a staged rename: the new path goes away and the
+    old path comes back, so the prompt must list both.
+    """
+    wd = unpackRepo(tempDir, "testrepoformerging")
+    shell("""
+        git merge --no-ff --no-commit pep8-fixes
+        git mv hello.txt renamed.txt
+    """, wd)
+
+    rw = mainWindow.openRepo(wd)
+    findWidgetWithText(rw.mergeBanner.buttons, "abort").click()
+    acceptQMessageBox(rw, r"abort.+merge.+3 files.+\nhello.txt\nrenamed.txt")
+    assert rw.repo.state() == RepositoryState.NONE
+    assert os.path.exists(f"{wd}/hello.txt")
+    assert not os.path.exists(f"{wd}/renamed.txt")
+
+
+def testAbortMergeCanceledShowsChangesItFound(tempDir, mainWindow):
+    """
+    Aborting a merge runs git status to list the files it will reset.
+    If the user cancels, GF must still show the changes that git status saw.
+    """
+    wd = unpackRepo(tempDir, "testrepoformerging")
+    shell("git merge --no-ff --no-commit pep8-fixes", wd)
+    rw = mainWindow.openRepo(wd)
+    assert qlvGetRowData(rw.dirtyFiles) == []
+
+    writeFile(f"{wd}/hello.txt", "changed behind GF's back\n")  # No refresh
+
+    findWidgetWithText(rw.mergeBanner.buttons, "abort").click()
+    rejectQMessageBox(rw, "abort.+merge")
+    assert rw.repo.state() == RepositoryState.MERGE
+
+    rw.jump(NavLocator.inUnstaged("hello.txt"), check=True)
+    assert qlvGetRowData(rw.dirtyFiles) == ["hello.txt"]
+
+
 @pytest.mark.parametrize("interfere", ["no", "mixed", "unstage"])
 def testAbortMerge(tempDir, mainWindow, interfere):
     wd = unpackRepo(tempDir, "testrepoformerging")

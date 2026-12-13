@@ -988,14 +988,63 @@ class OpenInDiffTool(RepoTask):
         return ToolProcess.startDiffTool(self.parentWidget(), oldPath, newPath)
 
 
+def backUpConflictWork(task: RepoTask, paths: set[str]) -> RepoTask.Flow[None]:
+    """
+    Copy to the trash those of `paths` (the files that aborting a merge,
+    cherry-pick, revert or rebase will reset) that the user edited since git
+    stopped at the conflicts.
+
+    The edits are what the worktree changed from AUTO_MERGE, the tree that git
+    wrote for the merge it stopped at. Untouched conflicts and cleanly merged
+    files come back by merging again, so they're left out. Without AUTO_MERGE
+    (e.g. a rebase stopped at "edit" on a commit it fast-forwarded), all
+    `paths` are copied.
+    """
+    if not Trash.enabled() or not paths:
+        return
+
+    diff = yield from task.flowCallGit(
+        "--no-optional-locks",
+        "diff",
+        "--name-only",
+        "-z",
+        "AUTO_MERGE",
+        "--",
+        autoFail=False,
+    )
+    if diff.exitCode() == 0:
+        paths = paths & set(diff.stdoutScrollback().split("\0"))
+
+    Trash.backupFiles(task.repo.workdir, sorted(paths))
+
+
 class AbortMerge(RepoTask):
     def flow(self):
-        self.repo.refresh_index()
+        # Aborting resets the files with staged changes or conflicts, and keeps unstaged changes
+        gitStatus = yield from self.flowCallGit(
+            "--no-optional-locks",
+            "status",
+            "--porcelain=v2",
+            "-z",
+            "--untracked-files=no",
+        )
+        _numEntries, stagedDeltas, unstagedDeltas = gitStatus.readStatusPorcelainV2Z(None)
+
+        # git status may have seen changes that the file lists don't show yet.
+        # Refresh them even if the user cancels.
+        self.epilog.effects |= TaskEffects.Workdir
+
+        stagedPaths = {d.new.path for d in stagedDeltas} | {d.old.path for d in stagedDeltas}  # renames: both paths
+        conflictPaths = {d.new.path for d in unstagedDeltas if d.status == GitStatus.Unmerged}
+        unstagedPaths = {d.new.path for d in unstagedDeltas if d.status != GitStatus.Unmerged}
+
+        # An intent-to-add file ("git add -N") shows up as unstaged only, but it's in the index too
+        stagedPaths |= {d.new.path for d in unstagedDeltas if d.status == GitStatus.Added}
 
         isMerging = self.repo.state() == RepositoryState.MERGE
         isCherryPicking = self.repo.state() == RepositoryState.CHERRYPICK
         isReverting = self.repo.state() == RepositoryState.REVERT
-        anyConflicts = self.repo.index.conflicts
+        anyConflicts = bool(conflictPaths)
 
         if not (isMerging or isCherryPicking or isReverting or anyConflicts):
             raise AbortTask(_("No abortable state is in progress."), icon='information')
@@ -1021,15 +1070,18 @@ class AbortMerge(RepoTask):
             postStatus = _("Index reset.")
             gitCommand = ["reset", "--merge"]
 
-        try:
-            abortList = self.repo.get_reset_merge_file_list()
-        except MultiFileError as exc:
-            exc.message = _n(
+        # Git would refuse to reset a file with both staged and unstaged changes ("not uptodate")
+        if mixedPaths := stagedPaths & unstagedPaths:
+            exc = MultiFileError(_n(
                 "Cannot {verb} right now, because a file contains both staged and unstaged changes.",
                 "Cannot {verb} right now, because {n} files contain both staged and unstaged changes.",
-                n=len(exc.file_exceptions), verb=clause)
+                n=len(mixedPaths), verb=clause))
             exc.message += " " + _("Please unstage the changes and try again.")
-            raise  # re-raise MultiFileError
+            for path in sorted(mixedPaths):
+                exc.add_file_error(path, None)
+            raise exc
+
+        abortList = sorted(stagedPaths | conflictPaths)
 
         lines = [_("Do you want to {0}?", clause)]
 
@@ -1044,6 +1096,8 @@ class AbortMerge(RepoTask):
 
         yield from self.flowConfirm(title=title, text=paragraphs(*lines), verb=englishTitleCase(title),
                                     detailList=[escape(f) for f in abortList])
+
+        yield from backUpConflictWork(self, set(abortList))
 
         self.epilog.effects |= TaskEffects.DefaultRefresh
 
