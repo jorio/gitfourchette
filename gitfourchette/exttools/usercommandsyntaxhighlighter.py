@@ -50,9 +50,6 @@ class UserCommandSyntaxHighlighter(QSyntaxHighlighter):
                 self.setFormat(start, tokenLength,
                                self.goodTokenFormat if isValid else self.badTokenFormat)
 
-            elif token.startswith(UserCommand.AlwaysConfirmPrefix) and not isCommandLine:
-                self.setFormat(start, len(UserCommand.AlwaysConfirmPrefix), self.goodTokenFormat)
-
             elif tokenType == Token.Comment.Single:
                 self.setFormat(start, tokenLength,
                                self.commentFormat if not isCommandLine else self.titleFormat)
@@ -68,3 +65,13 @@ class UserCommandSyntaxHighlighter(QSyntaxHighlighter):
                 isCommandLine = True
 
             start += tokenLength
+
+        leadingSpace = len(text) - len(text.lstrip())
+        prefixMatch = UserCommand.PrefixPattern.match(text, leadingSpace)
+        if prefixMatch:
+            for groupName in ("q1", "b1", "b2", "q2"):
+                spanStart, spanEnd = prefixMatch.span(groupName)
+                if spanStart >= 0:
+                    qStart = qstringLength(text[:spanStart])
+                    qLen = qstringLength(text[spanStart:spanEnd])
+                    self.setFormat(qStart, qLen, self.goodTokenFormat)

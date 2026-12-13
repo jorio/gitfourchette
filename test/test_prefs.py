@@ -204,6 +204,12 @@ def testPrefsUserCommandsSyntaxHighlighter(mainWindow):
     # this is a standalone comment (not a command title)
     # -----
     ? hello $COMMIT $KOMMIT # Command &Title
+    ! echo immediate
+    !3 echo timed
+    ?!3 echo combined1
+    !3? echo combined2
+    ? !3 echo combined3
+    !$COMMIT
     """))
     QTest.qWait(0)
     dlg.reject()
