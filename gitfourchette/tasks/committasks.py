@@ -52,13 +52,30 @@ def commitsLeftBehind(task: RepoTask, target: str) -> RepoTask.Flow[int]:
 
     # Like git checkout: this worktree's refs, not HEAD or other worktrees' HEADs
     keepers = [target, "--single-worktree", "--exclude=HEAD", "--exclude=refs/stash", "--all"]
-    lostIds = yield from listCommits(task, "HEAD", "--not", *keepers)
+
+    # Note that rev-list may list too many commits if a commit's date is set
+    # before its parent's date. We'll mitigate this with isReachedBy.
+    #
+    # Explanation:
+    #   rev-list walks pending commits by *date*, newest first. When propagating
+    #   the UNINTERESTING flag from excluded refs, it may stop after SLOP (5)
+    #   more steps once all commits still in the queue are UNINTERESTING.
+    #   Edge case: An UNINTERESTING commit dated earlier than its parent might
+    #   be near the back of the queue. If the walk stops before looking at it,
+    #   its parent might never get flagged as UNINTERESTING, so that parent and
+    #   its ancestors may spill into the output.
+    #
+    # (If there's sufficient info in the commit-graph, --topo-order walks by
+    # generation number instead of commit date, so the list is right.)
+
+    revList = yield from task.flowCallGit("rev-list", "--topo-order", "HEAD", "--not", *keepers, "--")
+    lostIds = set(revList.readLines())
 
     head = task.repo.head_commit
     if str(head.id) not in lostIds:
         return 0
 
-    # rev-list may be wrong about HEAD (see listCommits)
+    # rev-list may be wrong about HEAD (see above)
     isReached = yield from isReachedBy(task, head, keepers)
     if isReached:
         return 0
@@ -76,14 +93,16 @@ def commitsOnlyOn(task: RepoTask, refNames: list[str]) -> RepoTask.Flow[int]:
     """
     # Ref names can't contain glob characters, so each --exclude matches one ref
     keepers = [f"--exclude={refName}" for refName in refNames] + ["--exclude=refs/stash", "--all"]
-    lostIds = yield from listCommits(task, *refNames, "--not", *keepers)
+
+    revList = yield from task.flowCallGit("rev-list", "--topo-order", *refNames, "--not", *keepers, "--")
+    lostIds = set(revList.readLines())
 
     for refName in refNames:
         tip = task.repo.references[refName].peel(Commit)
         if str(tip.id) not in lostIds:
             continue
 
-        # rev-list may be wrong about this tip (see listCommits)
+        # rev-list may be wrong about this tip (see commitsLeftBehind)
         isReached = yield from isReachedBy(task, tip, keepers)
         if not isReached:
             return len(lostIds)
@@ -91,30 +110,9 @@ def commitsOnlyOn(task: RepoTask, refNames: list[str]) -> RepoTask.Flow[int]:
     return 0
 
 
-def listCommits(task: RepoTask, *revisions: str) -> RepoTask.Flow[set[str]]:
-    """
-    The IDs of the commits that `git rev-list` lists for these revisions.
-
-    rev-list never leaves out a commit that it should list, but it may list
-    too many. It walks commits from newest to oldest by commit date, and stops
-    a few steps after it runs out of commits to list. If a commit is older
-    than its parent, for example after `git rebase --committer-date-is-author-date`,
-    rev-list may stop before it reaches an excluded ref, and then list commits
-    that this ref reaches. Before warning about a listed commit, check it with
-    isReachedBy.
-    """
-    # With a commit-graph, --topo-order walks by generation number instead of
-    # commit date, so the list is right.
-    # shortcut: without a commit-graph, the list can still be too long when
-    # commits are really lost; fine as long as we don't warn when none are.
-    # The final `--` keeps rev-list from interpreting ref names as worktree paths.
-    driver = yield from task.flowCallGit("rev-list", "--topo-order", *revisions, "--")
-    return set(driver.stdoutScrollback().split())
-
-
 def isReachedBy(task: RepoTask, commit: Commit, revisions: list[str]) -> RepoTask.Flow[bool]:
     """
-    Whether these revisions reach a commit, whatever the commit dates.
+    Whether these revisions reach a commit, regardless of the commit dates.
 
     Ask rev-list for the commits that the revisions reach, minus those that
     the commit's parents reach. The commit is in that list if and only if the
@@ -127,10 +125,15 @@ def isReachedBy(task: RepoTask, commit: Commit, revisions: list[str]) -> RepoTas
     # the commit is on a separate history like gh-pages. It only keeps commits
     # that descend from the commit's parents, so it needs a parent.
     driver = yield from task.flowCallGit(
-        "rev-list", *argsIf(bool(commit.parent_ids), "--ancestry-path"),
-        *revisions, "--not", f"{commitId}^@", "--")
+        "rev-list",
+        *argsIf(bool(commit.parent_ids), "--ancestry-path"),
+        *revisions,
+        "--not",
+        f"{commitId}^@",
+        "--",
+    )
 
-    return commitId in driver.stdoutScrollback().split()
+    return commitId in driver.readLines()
 
 
 def loadDraftFromMergeMsg(task: RepoTask, conflicts: bool) -> RepoTask.Flow[None]:

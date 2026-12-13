@@ -356,6 +356,9 @@ class GitDriver(QProcess):
         deltas = list(parseGitDiffRawZ(stdout))
         return deltas
 
+    def readLines(self) -> list[str]:
+        return self.stdoutScrollback().strip().split()
+
     @staticmethod
     def diffFormattingArgs() -> list[str]:
         """

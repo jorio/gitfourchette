@@ -393,17 +393,25 @@ def testDeleteBranchSaysHowManyCommitsBecomeUnreachable(tempDir, mainWindow, kep
     wd = unpackRepo(tempDir)
     shell("""
         git branch topic master
-        git switch -q topic
-        git commit -q --allow-empty -m one
-        git commit -q --allow-empty -m two
-        git switch -q master
+        git switch topic
+        git commit --allow-empty -m one
+        git commit --allow-empty -m two
+        git switch master
     """, wd)
-    if keptBy == "tag":
-        shell("git tag keep topic~1", wd)  # keeps "one" reachable
-    elif keptBy == "worktree":
-        shell(f"git worktree add -q --detach {tempDir.name}/otherworktree topic", wd)  # keeps both
-    elif keptBy == "stash":
-        shell("git switch -q topic\necho change >> a/a1.txt\ngit stash -q\ngit switch -q master", wd)  # stashes are temporary: keeps neither
+
+    if keptBy == "tag":  # keep "one" reachable
+        shell("git tag keep topic~1", wd)
+    elif keptBy == "worktree":  # keep both
+        shell(f"git worktree add --detach {tempDir.name}/otherworktree topic", wd)
+    elif keptBy == "stash":  # keep neither (treat stashes as transient)
+        shell("""
+            git switch topic
+            echo change >> a/a1.txt
+            git stash
+            git switch master
+        """, wd)
+    else:
+        assert keptBy == ""
 
     rw = mainWindow.openRepo(wd)
     triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/topic")), "delete")
@@ -412,9 +420,9 @@ def testDeleteBranchSaysHowManyCommitsBecomeUnreachable(tempDir, mainWindow, kep
     if keptBy == "worktree":
         assert "reachable" not in qmb.text()
     elif keptBy == "tag":
-        assert re.search(r"\b1 commit\b.+isn’t reachable", stripHtml(qmb.text()))
+        assert re.search(r"\b1 commit\b.+isn.t reachable", qmb.text())
     else:
-        assert re.search(r"\b2 commits\b.+aren’t reachable", stripHtml(qmb.text()))
+        assert re.search(r"\b2 commits\b.+aren.t reachable", qmb.text())
     qmb.accept()
     assert "topic" not in rw.repo.branches.local
 
@@ -423,11 +431,11 @@ def testDeleteBranchFolderSaysHowManyCommitsBecomeUnreachable(tempDir, mainWindo
     wd = unpackRepo(tempDir)
     shell("""
         git branch folder/a master
-        git switch -q folder/a
-        git commit -q --allow-empty -m a
+        git switch folder/a
+        git commit --allow-empty -m a
         git branch folder/b
-        git commit -q --allow-empty -m a2
-        git switch -q master
+        git commit --allow-empty -m a2
+        git switch master
     """, wd)
 
     rw = mainWindow.openRepo(wd)
@@ -442,25 +450,25 @@ def testDeleteBranchFolderSaysHowManyCommitsBecomeUnreachable(tempDir, mainWindo
 def makeSkewedHistory(tempDir) -> str:
     """
     Make a repo where "feature" ends with 2 commits that are older than
-    feature~2 by commit date, as after `git rebase --committer-date-is-author-date`.
-    Here, with a branch "topic" at feature~2, `git rev-list --count topic
-    --not feature other` stops too early and gives 5 instead of 0.
+    feature~2 by commit date (like one could produce by reordering commits with
+    `git rebase --committer-date-is-author-date`). Here, with a branch "topic"
+    at feature~2, `git rev-list --count topic --not feature other` stops too
+    early and gives 5 instead of 0.
     """
-    wd = f"{tempDir.name}/skewed"
-    os.makedirs(wd)
-    shell("""
-        git init -q -b feature
-        commit() {
-            export GIT_AUTHOR_DATE="2026-11-$1T12:00:00Z" GIT_COMMITTER_DATE="2026-11-$1T12:00:00Z"
-            git commit -q --allow-empty -m "$1"
-        }
-        for day in $(seq -w 1 30); do commit $day; done
-        git switch -q -c other feature~5
-        commit 30
-        git switch -q feature
-        commit 13
-        commit 13
+    wd = initEmptyRepo(tempDir, "skewed", "feature")
+
+    def commit(d: int):
+        return f"{jan2000CommitDateEnv(d)} git commit --allow-empty -m {d}"
+
+    shell(f"""
+        {"\n".join(commit(i) for i in range(1, 31))}
+        git switch -c other feature~5
+        {commit(30)}
+        git switch feature
+        {commit(13)}
+        {commit(13)}
     """, wd)
+
     return wd
 
 
@@ -469,14 +477,17 @@ def testDeleteBranchIgnoresSkewedCommitDates(tempDir, mainWindow, keptBy):
     wd = makeSkewedHistory(tempDir)
     shell("""
         git branch topic feature~2
-        git switch -q other
+        git switch other
     """, wd)  # Only feature reaches topic
+
     if keptBy == "worktree":
         # Only another worktree's HEAD reaches topic
         shell(f"""
-            git worktree add -q --detach {tempDir.name}/otherworktree feature
-            git branch -q -D feature
+            git worktree add --detach {tempDir.name}/otherworktree feature
+            git branch -D feature
         """, wd)
+    else:
+        assert keptBy == "branch"
 
     rw = mainWindow.openRepo(wd)
     triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/topic")), "delete")
@@ -490,21 +501,20 @@ def testDeleteBranchIgnoresSkewedCommitDates(tempDir, mainWindow, keptBy):
 @pytest.mark.parametrize("commitGraph", [False, True])
 def testDeleteBranchCountsLostCommitsDespiteSkewedCommitDates(tempDir, mainWindow, commitGraph):
     wd = makeSkewedHistory(tempDir)
-    shell("""
-        git switch -q -c topic feature~2
-        export GIT_AUTHOR_DATE="2026-11-30T12:00:00Z" GIT_COMMITTER_DATE="2026-11-30T12:00:00Z"
-        git commit -q --allow-empty -m lost
-        git switch -q feature
+
+    shell(f"""
+        git switch -c topic feature~2
+        {jan2000CommitDateEnv(30)} git commit --allow-empty -m lost
+        git switch feature
+        {"" if commitGraph else "#"}git commit-graph write --reachable
     """, wd)
-    if commitGraph:
-        shell("git commit-graph write --reachable", wd)
 
     rw = mainWindow.openRepo(wd)
     triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/topic")), "delete")
 
     qmb = findQMessageBox(rw, "really delete.+branch")
     if commitGraph:
-        assert re.search(r"\b1 commit\b.+isn’t reachable", stripHtml(qmb.text()))
+        assert re.search(r"\b1 commit\b.+isn.t reachable", qmb.text())
     else:
         assert "reachable" in qmb.text()  # Without a commit-graph, the count may be too high
     qmb.accept()
@@ -517,14 +527,14 @@ def testDeleteBranchFolderIgnoresSkewedCommitDates(tempDir, mainWindow, bIsLost)
     shell("""
         git branch folder/a feature~2
         git branch folder/b feature~3
-        git switch -q other
+        git switch other
     """, wd)  # Only feature reaches a and b
+
     if bIsLost:
-        shell("""
-            git switch -q folder/b
-            export GIT_AUTHOR_DATE="2026-11-30T13:00:00Z" GIT_COMMITTER_DATE="2026-11-30T13:00:00Z"
-            git commit -q --allow-empty -m lost
-            git switch -q other
+        shell(f"""
+            git switch folder/b
+            {jan2000CommitDateEnv(30)} git commit --allow-empty -m lost
+            git switch other
         """, wd)
 
     rw = mainWindow.openRepo(wd)
@@ -540,16 +550,16 @@ def testDeleteBranchFolderIgnoresSkewedCommitDates(tempDir, mainWindow, bIsLost)
 def testDeleteOrphanBranchSaysItsRootCommitBecomesUnreachable(tempDir, mainWindow):
     wd = unpackRepo(tempDir)
     shell("""
-        git switch -q --orphan orphan
-        git commit -q --allow-empty -m root
-        git switch -q master
+        git switch --orphan orphan
+        git commit --allow-empty -m root
+        git switch master
     """, wd)
 
     rw = mainWindow.openRepo(wd)
     triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/orphan")), "delete")
 
     qmb = findQMessageBox(rw, "really delete.+branch")
-    assert re.search(r"\b1 commit\b.+isn’t reachable", stripHtml(qmb.text()))
+    assert re.search(r"\b1 commit\b.+isn.t reachable", qmb.text())
     qmb.accept()
     assert "orphan" not in rw.repo.branches.local
 
@@ -1607,6 +1617,7 @@ def testLostCommitWarningIgnoresStashes(tempDir, mainWindow, stashIndex):
         echo change >> a/a1.txt
         git stash
     """, wd)  # The stash's parent is HEAD
+
     if stashIndex == 1:
         # Push that stash down to stash@{1}, then go back to the lost commit
         shell("""
@@ -1615,6 +1626,8 @@ def testLostCommitWarningIgnoresStashes(tempDir, mainWindow, stashIndex):
             git stash
             git switch --detach stash@{1}^
         """, wd)
+    else:
+        assert stashIndex == 0
 
     rw = mainWindow.openRepo(wd)
     node = rw.sidebar.findNodeByRef("refs/heads/master")
@@ -1647,17 +1660,17 @@ def testLostCommitWarningIgnoresSkewedCommitDates(tempDir, mainWindow, keptBy):
     if keptBy == "olderstash":
         # Only an older stash (stash@{1}) still reaches feature's tip
         shell("""
-            git switch -q --detach feature
+            git switch --detach feature
             echo change > a.txt
-            git stash -q -u
-            git switch -q other
+            git stash -u
+            git switch other
             echo change > b.txt
-            git stash -q -u
-            git switch -q --detach feature~2
-            git branch -q -D feature
+            git stash -u
+            git switch --detach feature~2
+            git branch -D feature
         """, wd)
     else:
-        shell("git switch -q --detach feature~2", wd)  # Only feature reaches HEAD
+        shell("git switch --detach feature~2", wd)  # Only feature reaches HEAD
 
     rw = mainWindow.openRepo(wd)
 
@@ -1670,7 +1683,11 @@ def testLostCommitWarningIgnoresSkewedCommitDates(tempDir, mainWindow, keptBy):
         dlg.accept()  # No "lose track" warning follows
         assert rw.repo.head_commit_id == tip
     else:
-        target = "feature" if keptBy == "target" else "other"
+        if keptBy == "target":
+            target = "feature"
+        else:
+            assert keptBy == "otherbranch"
+            target = "other"
         node = rw.sidebar.findNodeByRef(f"refs/heads/{target}")
         triggerMenuAction(rw.sidebar.makeNodeMenu(node), "switch to")
         acceptQMessageBox(rw, "switch to")  # No "lose track" warning follows

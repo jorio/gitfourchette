@@ -1036,6 +1036,10 @@ def shell(script: str, directory: str, authorSig=TEST_SIGNATURE, committerSig=TE
     ToolCommands.runSync(*scriptCommand, directory=directory, strict=True)
 
 
+def jan2000CommitDateEnv(d: int):
+    return f'GIT_AUTHOR_DATE="2000-01-{d:02}T12:00:00Z" GIT_COMMITTER_DATE="2000-01-{d:02}T12:00:00Z"'
+
+
 class CallSpy:
     completeCalls: int
 
