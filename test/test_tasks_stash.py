@@ -8,6 +8,7 @@ from . import reposcenario
 from .util import *
 from gitfourchette.filelists.filelistmodel import FileListModel
 from gitfourchette.forms.stashdialog import StashDialog
+from gitfourchette.nav import NavLocator
 from gitfourchette.sidebar.sidebarmodel import SidebarItem
 from gitfourchette.trash import Trash
 import os
@@ -163,6 +164,26 @@ def testNewStashWithoutIdentity(tempDir, mainWindow):
 
     assert "helloworld" == sb.indexForRef("stash@{0}").data(Qt.ItemDataRole.DisplayRole)
     assert qlvGetRowData(rw.dirtyFiles) == []
+
+
+def testNewStashCanceledShowsChangesItFound(tempDir, mainWindow):
+    """
+    New Stash runs git status to list the changes in its dialog.
+    If the user cancels, GF must still show the changes that git status saw.
+    """
+    wd = unpackRepo(tempDir)
+    rw = mainWindow.openRepo(wd)
+    assert qlvGetRowData(rw.dirtyFiles) == []
+
+    writeFile(f"{wd}/a/a1.txt", "changed behind GF's back\n")  # No refresh
+
+    node = rw.sidebar.findNodeByKind(SidebarItem.StashesHeader)
+    triggerMenuAction(rw.sidebar.makeNodeMenu(node), "stash changes")
+    findQDialog(rw, "new stash", t=StashDialog).reject()
+    assert rw.repo.listall_stashes() == []
+
+    rw.jump(NavLocator.inUnstaged("a/a1.txt"), check=True)
+    assert qlvGetRowData(rw.dirtyFiles) == ["a/a1.txt"]
 
 
 def testNewStashNothingToStash(tempDir, mainWindow):

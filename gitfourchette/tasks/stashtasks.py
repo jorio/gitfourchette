@@ -86,6 +86,10 @@ class NewStash(RepoTask):
         # Get GitDelta lists from 'git status' output
         numEntries, stagedDeltas, unstagedDeltas = gitStatus.readStatusPorcelainV2Z(self.repo.head_commit_id)
 
+        # git status may have seen changes that the file lists don't show yet.
+        # Refresh them even if the user cancels.
+        self.epilog.effects |= TaskEffects.Workdir
+
         if not numEntries:
             raise AbortTask(_("There are no uncommitted changes to stash."), "information")
 
