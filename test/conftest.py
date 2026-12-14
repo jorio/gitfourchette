@@ -11,6 +11,7 @@ import os
 import sys
 import tempfile
 from collections.abc import Iterator
+from contextlib import suppress
 from typing import TYPE_CHECKING
 
 import pygit2
@@ -222,8 +223,12 @@ def mainWindow(request, qtbot: QtBot, caplog: pytest.LogCaptureFixture) -> Itera
         qt.QTest.keyRelease(app.mainWindow, getattr(qt.Qt.Key, f"Key_{keyName}"))
     assert app.keyboardModifiers() == qt.Qt.KeyboardModifier.NoModifier
 
-    # Don't leak tooltips
+    # Don't leak tooltips. Qt hides them after a short delay, so wait for it
+    # before looking for leaked windows. If it doesn't hide, the leak check
+    # below reports it and closes it.
     qt.QToolTip.hideText()
+    with suppress(TimeoutError):
+        waitUntilTrue(lambda: not qt.QToolTip.isVisible())
 
     # Purge leaked windows (that includes unclosed modal dialogs)
     leakedWindows = []
