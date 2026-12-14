@@ -973,6 +973,10 @@ def summonToolTip(target: QWidget, localPoint=QPoint_zero):
     QToolTip.hideText()
     waitUntilTrue(lambda: not QToolTip.isVisible(), timeout=TOOLTIP_TIMEOUT)  # may need some time to fade out
 
+    # Don't leave the cursor resting on the target: Qt would show its tooltip
+    # again on its own a moment later, e.g. while the test goes on or after it.
+    QCursor.setPos(target.window().frameGeometry().bottomRight() + QPoint(1, 1))
+
     return text
 
 
