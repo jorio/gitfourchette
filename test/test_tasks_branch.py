@@ -108,6 +108,48 @@ def testNewBranchThenSwitchBlockedByConflicts(tempDir, mainWindow):
     assert repo.head_branch_shorthand == 'master'
 
 
+def testSetUpstreamBranchShadowedByLocalBranch(tempDir, mainWindow):
+    wd = unpackRepo(tempDir)
+    shell("git branch origin/first-merge master", wd)  # A local branch named like the remote branch
+    rw = mainWindow.openRepo(wd)
+
+    node = rw.sidebar.findNodeByRef("refs/heads/no-parent")
+    triggerMenuAction(rw.sidebar.makeNodeMenu(node), r"upstream branch/origin.first-merge")
+
+    assert rw.repo.branches.local["no-parent"].upstream_name == "refs/remotes/origin/first-merge"
+
+
+def testNewBranchDoesntSuggestMissingUpstream(tempDir, mainWindow):
+    wd = unpackRepo(tempDir)
+    shell("""
+        git branch feat master
+        git config branch.feat.remote origin
+        git config branch.feat.merge refs/heads/gone
+    """, wd)  # The upstream origin/gone doesn't exist
+    rw = mainWindow.openRepo(wd)
+
+    triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/feat")), "new branch")
+    dlg: NewBranchDialog = findQDialog(rw, "new branch")
+    combo = dlg.ui.upstreamComboBox
+    assert "origin/gone" not in [combo.itemText(i) for i in range(combo.count())]
+    dlg.reject()
+
+
+def testNewBranchTrackingRemoteBranchShadowedByLocalBranch(tempDir, mainWindow):
+    wd = unpackRepo(tempDir)
+    shell("git branch origin/first-merge master", wd)  # A local branch named like the remote branch
+    rw = mainWindow.openRepo(wd)
+
+    node = rw.sidebar.findNodeByRef("refs/remotes/origin/first-merge")
+    triggerMenuAction(rw.sidebar.makeNodeMenu(node), r"new local branch")
+    dlg: NewBranchDialog = findQDialog(rw, "new branch")
+    assert dlg.ui.upstreamCheckBox.isChecked()
+    assert dlg.ui.upstreamComboBox.currentText() == "origin/first-merge"
+    dlg.accept()
+
+    assert rw.repo.branches.local["first-merge"].upstream_name == "refs/remotes/origin/first-merge"
+
+
 @pytest.mark.parametrize("branchSettings", [("master", "origin/master"), ("no-parent", "origin/no-parent")])
 def testSetUpstreamBranch(tempDir, mainWindow, branchSettings: tuple[str, str]):
     wd = unpackRepo(tempDir)

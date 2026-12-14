@@ -7,6 +7,7 @@
 from gitfourchette.forms.brandeddialog import convertToBrandedDialog
 from gitfourchette.forms.ui_newbranchdialog import Ui_NewBranchDialog
 from gitfourchette.localization import *
+from gitfourchette.porcelain import RefPrefix
 from gitfourchette.qt import *
 from gitfourchette.toolbox import *
 
@@ -31,7 +32,8 @@ class NewBranchDialog(QDialog):
         self.ui.nameEdit.setText(initialName)
         self.acceptButton.setText(_("&Create"))
 
-        self.ui.upstreamComboBox.addItems(upstreams)
+        for upstreamRef in upstreams:  # Show the short name, keep the refname as item data
+            self.ui.upstreamComboBox.addItem(RefPrefix.split(upstreamRef)[1], upstreamRef)
 
         # hack to trickle down initial 'toggled' signal to combobox
         self.ui.upstreamCheckBox.setChecked(True)

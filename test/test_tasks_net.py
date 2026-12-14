@@ -13,6 +13,7 @@ We use a bare repository on the local filesystem as a "remote server".
 
 import os.path
 import re
+import shlex
 import warnings
 
 import pytest
@@ -330,6 +331,122 @@ def testFetchRemoteBranch(tempDir, mainWindow):
         warnings.warn("git too old")
 
 
+@pytest.mark.parametrize("scenario", ["slashInRemoteName", "renamingRefspec"])
+def testPullUsesGitsUpstreamMapping(tempDir, mainWindow, scenario):
+    # Git knows which remote and remote ref an upstream comes from; GF must not guess from the name
+    wd = unpackRepo(tempDir)
+    barePath = makeBareCopy(wd, addAsRemote="", preFetch=False, barePath=f"{tempDir.name}/bare.git")
+    if scenario == "slashInRemoteName":
+        remoteName, remoteRef, trackingRef = "my/fork", "refs/heads/master", "refs/remotes/my/fork/master"
+        shell(f"git remote add my/fork {shlex.quote(barePath)}", wd)
+    else:
+        remoteName, remoteRef, trackingRef = "localfs", "refs/pull/7/head", "refs/remotes/localfs/pr/7"
+        shell(f"""
+            git remote add localfs {shlex.quote(barePath)}
+            git config --add remote.localfs.fetch +refs/pull/*/head:refs/remotes/localfs/pr/*
+        """, wd)
+        shell("git update-ref refs/pull/7/head master", barePath)
+    # Set the upstream in the config: "git branch -u" would map pr/7 back to refs/heads/pr/7
+    shell(f"""
+        git fetch {shlex.quote(remoteName)}
+        git config branch.master.remote {remoteName}
+        git config branch.master.merge {remoteRef}
+        git commit --allow-empty -m 'only on the remote'
+        git push {shlex.quote(barePath)} HEAD:{remoteRef}
+        git reset --hard HEAD~1
+        git update-ref {trackingRef} HEAD
+    """, wd)  # Pushing to the remote's URL moved the tracking ref too, so move it back
+    rw = mainWindow.openRepo(wd)
+    oldHead = rw.repo.head_commit_id
+
+    triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/master")), "pull")
+
+    newHead = rw.repo.references[trackingRef].target
+    assert newHead != oldHead
+    assert rw.repo.head_commit_id == newHead
+
+
+def testFetchTrackedRemoteBranchWithRenamingRefspec(tempDir, mainWindow):
+    # localfs/pr/7 comes from refs/pull/7/head; master tracks it, so Git knows that
+    wd = unpackRepo(tempDir)
+    barePath = makeBareCopy(wd, addAsRemote="", preFetch=False, barePath=f"{tempDir.name}/bare.git")
+    shell("git update-ref refs/pull/7/head master", barePath)
+    shell(f"""
+        git remote add localfs {shlex.quote(barePath)}
+        git config --add remote.localfs.fetch +refs/pull/*/head:refs/remotes/localfs/pr/*
+        git fetch localfs
+        git config branch.master.remote localfs
+        git config branch.master.merge refs/pull/7/head
+        git commit --allow-empty -m 'only on the remote'
+        git push {shlex.quote(barePath)} HEAD:refs/pull/7/head
+        git reset --hard HEAD~1
+        git update-ref refs/remotes/localfs/pr/7 HEAD
+    """, wd)  # Pushing to the remote's URL moved the tracking ref too, so move it back
+    rw = mainWindow.openRepo(wd)
+    oldTarget = rw.repo.references["refs/remotes/localfs/pr/7"].target
+
+    node = rw.sidebar.findNodeByRef("refs/remotes/localfs/pr/7")
+    triggerMenuAction(rw.sidebar.makeNodeMenu(node), "fetch")
+
+    assert rw.repo.references["refs/remotes/localfs/pr/7"].target != oldTarget
+
+
+def testPullFromDeletedLocalUpstream(tempDir, mainWindow):
+    wd = unpackRepo(tempDir)
+    shell("""
+        git branch tmpup master
+        git branch --track feat tmpup
+        git switch feat
+        git branch -D tmpup
+    """, wd)
+    rw = mainWindow.openRepo(wd)
+
+    triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/feat")), "pull")
+    acceptQMessageBox(rw, "isn.t tracking an upstream")
+
+
+@pytest.mark.parametrize("method", ["pull", "fetch"])
+def testUpstreamDeletedOnRemoteAndPruned(tempDir, mainWindow, method):
+    # E.g. the branch of a merged pull request, deleted on the server, then "git fetch --prune"
+    wd = unpackRepo(tempDir)
+    makeBareCopy(wd, addAsRemote="localfs", preFetch=True, barePath=f"{tempDir.name}/bare.git")
+    shell("""
+        git push localfs master:gone
+        git fetch localfs
+        git branch --track feat localfs/gone
+        git switch feat
+        git push localfs --delete gone
+        git fetch --prune localfs
+    """, wd)
+    rw = mainWindow.openRepo(wd)
+
+    menu = rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/feat"))
+    triggerMenuAction(menu, method)
+    acceptQMessageBox(rw, "localfs/gone.+disappeared from the remote")
+
+
+def testPullFetchesMissingRemoteTrackingRef(tempDir, mainWindow):
+    """
+    The upstream's remote-tracking ref is missing locally, but the branch still
+    exists on the server: Pull fetches it, like git pull.
+    """
+    wd = unpackRepo(tempDir)
+    makeBareCopy(wd, addAsRemote="localfs", preFetch=True, barePath=f"{tempDir.name}/bare.git")
+    shell("""
+        git branch --track feat localfs/master
+        git switch feat
+        git reset --hard HEAD~1
+        git update-ref -d refs/remotes/localfs/master
+    """, wd)
+    rw = mainWindow.openRepo(wd)
+
+    menu = rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/feat"))
+    triggerMenuAction(menu, "pull")
+
+    upstreamTarget = rw.repo.references["refs/remotes/localfs/master"].target
+    assert rw.repo.head_commit_id == upstreamTarget
+
+
 def testPullFromLocalUpstream(tempDir, mainWindow):
     # Like git pull with branch.feat.remote = ".": nothing to fetch, then fast-forward
     wd = unpackRepo(tempDir)
@@ -346,6 +463,26 @@ def testPullFromLocalUpstream(tempDir, mainWindow):
     triggerMenuAction(menu, "pull")
 
     assert rw.repo.head_commit_id == rw.repo.references["refs/heads/master"].target
+
+
+def testPullFromRemoteTrackingRefOfLocalRemote(tempDir, mainWindow):
+    """
+    A hand-written config can name remote "." with a remote-tracking ref as
+    the merge ref. Like git pull, Pull has nothing to fetch then.
+    """
+    wd = unpackRepo(tempDir)
+    shell("""
+        git remote set-url origin /nonexistent
+        git switch -q --no-track -c feat origin/master
+        git config branch.feat.remote .
+        git config branch.feat.merge refs/remotes/origin/master
+        git reset -q --hard HEAD~1
+    """, wd)  # Fetching from origin would fail
+    rw = mainWindow.openRepo(wd)
+
+    triggerMenuAction(rw.sidebar.makeNodeMenu(rw.sidebar.findNodeByRef("refs/heads/feat")), "pull")
+
+    assert rw.repo.head_commit_id == rw.repo.references["refs/remotes/origin/master"].target
 
 
 def testFetchRemoteBranchShadowedByTag(tempDir, mainWindow):
