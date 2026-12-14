@@ -1,0 +1,17 @@
+{
+    "gitfourchette.diffview.diffdocument": 59.4,
+    "gitfourchette.exttools.usercommand": 29.1,
+    "gitfourchette.gitdriver.gitdelta": 60.0,
+    "gitfourchette.gitdriver.parsers": 89.5,
+    "gitfourchette.graph.graph": 81.9,
+    "gitfourchette.graph.graphbuilder": 81.6,
+    "gitfourchette.graph.graphsplicer": 68.1,
+    "gitfourchette.graph.graphtrickle": 71.4,
+    "gitfourchette.graph.graphweaver": 62.5,
+    "gitfourchette.jsonfriendly": 84.2,
+    "gitfourchette.porcelain": 72.5,
+    "gitfourchette.toolbox.gitutils": 63.3,
+    "gitfourchette.toolbox.pathutils": 89.7,
+    "gitfourchette.trash": 69.6,
+    "gitfourchette.webhost": 89.6
+}
