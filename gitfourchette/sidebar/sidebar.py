@@ -297,6 +297,8 @@ class Sidebar(QTreeView):
 
                 TaskBook.action(self, NewBranchFromRef, _("New &Branch Here…"), taskArgs=refName),
 
+                ActionDef(_("&Copy Branch Name"), lambda: self.copyToClipboard(branchName)),
+
                 ActionDef.SEPARATOR,
 
                 ActionDef(_("&Hide in Graph"),
@@ -344,6 +346,8 @@ class Sidebar(QTreeView):
                 TaskBook.action(self, NewBranchFromRef, _("New Local &Branch Here…"), taskArgs=refName),
 
                 TaskBook.action(self, FetchRemoteBranch, _("&Fetch New Commits"), taskArgs=refName),
+
+                ActionDef(_("&Copy Branch Name"), lambda: self.copyToClipboard(shorthand)),
 
                 ActionDef.SEPARATOR,
 
@@ -494,12 +498,14 @@ class Sidebar(QTreeView):
 
         elif item == SidebarItem.Tag:
             refspecs = [data]
-
+            prefix, tagName = RefPrefix.split(data)
+            assert prefix == RefPrefix.TAGS
             target = self.sidebarModel.repoModel.refs[data]
 
             actions += [
                 TaskBook.action(self, CheckoutCommit, _("&Check Out Tagged Commit…"), taskArgs=target),
                 TaskBook.action(self, DeleteTag, _("&Delete Tag…"), taskArgs=data),
+                ActionDef(_("Copy Ta&g"), lambda: self.copyToClipboard(tagName)),
                 ActionDef.SEPARATOR,
                 ActionDef(_("Push To"), submenu=self.pushRefspecMenu(refspecs)),
             ]
