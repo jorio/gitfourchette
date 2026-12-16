@@ -341,6 +341,8 @@ def mainWindow(_recyclableMainWindowSession, request, qtbot: QtBot, caplog: pyte
         for record in caplog.get_records(when):
             record.exc_info = None  # the formatted traceback stays in record.exc_text
 
+    # Don't let dead widgets linger in memory for too long
+    qt.QCoreApplication.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
     if qt.WINDOWS:
         releaseRepoHandles()
 
