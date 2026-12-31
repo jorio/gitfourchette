@@ -71,7 +71,8 @@ class RemoteDialog(QDialog):
         self.ui.protocolButton.connectTo(self.ui.urlEdit)
 
         convertToBrandedDialog(self, title)
-        packDialog(self, lockHeight=True)
+        # Leave ample room to read and edit long URLs
+        packDialog(self, widthHint=self.fontMetrics().horizontalAdvance("x" * 100), lockHeight=True)
 
         # Run input callback
         validator.run(silenceEmptyWarnings=True)

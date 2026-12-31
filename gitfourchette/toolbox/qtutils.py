@@ -464,6 +464,9 @@ def packDialog(dialog: QDialog, widthHint=550, lockHeight=False):
         dialog.resize(max(widthHint, dialog.width()), dialog.height())
 
     if lockHeight:
+        # On GNOME/Wayland, a fixed height shrinks the dialog to its minimum width
+        # unless the maximum width is finite too.
+        dialog.setMaximumWidth(min(dialog.maximumWidth(), dialog.screen().availableGeometry().width()))
         dialog.setFixedHeight(dialog.height())
 
 
