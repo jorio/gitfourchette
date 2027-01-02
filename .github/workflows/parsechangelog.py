@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 
-import os
+import json
 import re
-import datetime
-import sys
+from datetime import datetime, UTC
 from pathlib import Path
 
 
@@ -20,22 +19,28 @@ def parseChangelog():
     version, versionDate = versionMatch.groups()
 
     # Make sure changelog date is close enough to now
-    d1 = datetime.datetime.now(datetime.UTC)
-    d2 = datetime.datetime.strptime(versionDate, "%Y-%m-%d").replace(tzinfo=datetime.UTC)
-    d2 = d2.replace(tzinfo=datetime.UTC, hour=12)  # assume changelog time is UTC noon
+    d1 = datetime.now(UTC)
+    d2 = datetime.strptime(versionDate, "%Y-%m-%d").replace(tzinfo=UTC)
+    d2 = d2.replace(tzinfo=UTC, hour=12)  # assume changelog time is UTC noon
     hourDiff = abs(d1 - d2).total_seconds() / 3600
     if hourDiff >= 24+12:
         notes = f"# !!!!WARNING!!!! {round(hourDiff)}-hour diff to changelog date: {versionDate}\n\n" + notes
 
-    return version, notes
+    return version, int(d2.timestamp()), notes
 
 
 def main():
-    version, notes = parseChangelog()
-    print(f"Extracted release notes for version {version}", file=sys.stderr)
-    with Path(os.environ["GITHUB_OUTPUT"]).open('a') as githubOutput:
-        githubOutput.write(f"releasetag=v{version}\n")
-    Path("github_actions_release_notes.md").write_text(notes)
+    version, timestamp, notes = parseChangelog()
+
+    updatePayload = {
+        "version": version,
+        "date": timestamp,
+        "link": "https://github.com/jorio/gitfourchette/releases/latest",
+    }
+
+    print(f"update_payload={json.dumps(updatePayload)}")
+    print(f"release_tag=v{version}")
+    print(f"release_notes<<RELEASE_NOTES_EOF\n{notes}\nRELEASE_NOTES_EOF")
 
 
 if __name__ == '__main__':

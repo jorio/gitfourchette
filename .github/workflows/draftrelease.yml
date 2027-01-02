@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - id: parsechangelog
-        run: python .github/workflows/parsechangelog.py
+        run: python .github/workflows/parsechangelog.py >> "$GITHUB_OUTPUT"
 
       - name: Download build artifacts
         uses: actions/download-artifact@v8
@@ -29,11 +29,11 @@ jobs:
 
       - name: Create draft release
         run: |
-          gh release create "${{ steps.parsechangelog.outputs.releasetag }}" \
+          gh release create "${{ steps.parsechangelog.outputs.release_tag }}" \
             artifacts/GitFourchette-*/*.AppImage \
             --repo "$GITHUB_REPOSITORY" \
-            --title "${{ steps.parsechangelog.outputs.releasetag }}" \
-            --notes-file github_actions_release_notes.md \
+            --title "${{ steps.parsechangelog.outputs.release_tag }}" \
+            --notes "${{ steps.parsechangelog.outputs.release_notes }}" \
             --draft
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
